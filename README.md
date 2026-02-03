@@ -5,7 +5,7 @@
 
 This project presents a novel assistive system designed to enhance spatial awareness and navigation for visually impaired individuals in unfamiliar environments. Current approaches for assisting visually impaired people with wayfinding are often limited by a lack of spatial awareness and the inability to provide precise object-to-camera distances without extensive calibration or specialized hardware.
 
-Our solution overcomes these limitations by integrating state-of-the-art deep learning models to accurately estimate metric object-to-camera distances directly from single monocular camera frames. The system then synthesizes this spatial information into coherent, natural language scene descriptions, delivered via an accessible web application.
+Our solution overcomes these limitations by integrating  deep learning models to accurately estimate metric object-to-camera distances directly from single monocular camera frames. The system then synthesizes this spatial information into coherent, natural language scene descriptions, delivered via an accessible web application.
 
 ## Key Features
 
