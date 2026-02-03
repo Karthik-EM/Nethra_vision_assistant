@@ -1,0 +1,4561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nethra — Vision assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&family=Inter:wght@600&family=Lora:ital,wght@0,400..700;1,400..700&family=Noto+Color+Emoji&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
+    <style>
+        .font-inter {
+            font-family: 'Inter', sans-serif;
+        }
+        .font-caveat {
+            font-family: "Caveat", cursive;
+            font-optical-sizing: auto;
+            font-weight: 500;
+            font-style: normal;
+        }
+        .lora-title {
+            font-family: "Lora", serif;
+            font-optical-sizing: auto;
+            font-weight: 600;
+            font-style: normal;
+        }
+        .partial-underline {
+            position: relative;
+            display: inline-block;
+        }
+        .partial-underline::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            height: 6px;
+            width: 50%;
+            background: linear-gradient(to right, rgba(10, 10, 10, 0.7), rgba(10, 10, 10, 0));
+            border-radius: 2px;
+            transform: translateY(6px);
+        }
+        
+        /* Glass Card Styles */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            /* Reduced border thickness for better aesthetic while keeping glint visible */
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease;
+            /* Default size for desktop */
+            width: 220px;
+            height: 200px;
+            /* Ensure cards are always above navigation areas */
+            z-index: 20;
+            position: relative;
+        }
+        
+        .glass-card.active {
+            background: rgba(255, 255, 255, 0.35);
+            transform: translateY(-20px) scale(1.05);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
+            /* Thinner border but more visible */
+            border: 3px solid rgba(255, 255, 255, 0.6);
+            z-index: 2; /* Ensure active card is on top */
+            opacity: 1 !important; /* Always fully visible */
+        }
+        
+        .card-emoji {
+            font-size: 4rem; /* Larger emoji */
+            transition: transform 0.3s ease;
+        }
+        
+        .glass-card.active .card-emoji {
+            transform: scale(1.2);
+        }
+        
+        .carousel-container {
+            perspective: 1000px;
+            /* Fix: Added padding to prevent cards from getting cut off */
+            padding-top: 30px; 
+            /* Fix: Ensure content doesn't overflow */
+            overflow: visible;
+            /* Ensure carousel container is above navigation areas */
+            position: relative;
+            z-index: 15;
+        }
+        
+        .carousel-wrapper {
+            /* Remove any transition that might be moving cards */
+            transition: none; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 2rem;
+            /* Fix: Ensure the wrapper has enough space */
+            padding-top: 20px;
+            /* Ensure wrapper is above navigation areas */
+            position: relative;
+            z-index: 15;
+        }
+        
+        .nav-area {
+            position: fixed; /* Changed from absolute to fixed */
+            top: 0;
+            height: 100vh; /* Full viewport height */
+            width: 50vw; /* Half viewport width */
+            z-index: 10; /* Below cards (z-index: 20) */
+            cursor: pointer;
+            opacity: 0;
+            /* Ensure nav areas don't overlap cards visually */
+            pointer-events: auto;
+        }
+
+        @media (max-aspect-ratio: 1/1), (max-width: 768px) {
+            .carousel-wrapper {
+                flex-direction: column;
+                align-items: center;
+                gap: 0.3rem; /* Reduced from 1rem for tighter vertical spacing */
+                padding: 0;
+                width: 100%;
+            }
+            
+            .nav-area {
+                position: fixed;
+                left: 0;
+                width: 100vw;
+                height: 40vh;
+            }
+            
+            .nav-area#prevBtn {
+                top: 0;
+            }
+            
+            .nav-area#nextBtn {
+                bottom: 0;
+                top: auto;
+            }
+            
+            /* Dock-like behavior for cards - larger inactive cards */
+            .glass-card {
+                width: 140px;  /* Smaller base size */
+                height: 120px;
+                padding: 6px;
+                transform: scale(0.85); /* Increased from 0.7 for larger inactive cards */
+                /* Remove fixed opacity so we can control it with JS */
+                /* opacity: 0.8; */
+                margin: 0; /* Remove margin, we'll handle spacing with gap */
+                transition: all 0.3s ease, opacity 0.3s ease; /* Add opacity transition */
+            }
+            
+            .glass-card.active {
+                transform: scale(1); /* Active card at full size */
+                opacity: 1 !important; /* Force fully visible */
+                width: 160px;
+                height: 140px;
+            }
+            
+            .glass-card:not(.active) {
+                margin-top: -8px; /* Reduced vertical distance between cards */
+            }
+            
+            .glass-card h3 {
+                font-size: 1.1rem;
+                margin-bottom: 0.25rem !important;
+            }
+            
+            .card-emoji {
+                font-size: 2.2rem !important;
+                margin-top: 0.25rem !important;
+            }
+            
+            /* Fixed positioning for carousel container - less space after subtitle */
+            .carousel-container {
+                position: absolute;
+                top: 28% !important; /* Reduced from 35% to bring cards closer to subtitle */
+                bottom: auto !important; /* Override previous settings */
+                left: 0;
+                right: 0;
+                width: 100%;
+                max-height: 65vh; /* Limit height to prevent overflow */
+                overflow-y: auto; /* Allow scrolling if needed */
+                overflow-x: hidden;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                margin: 0 auto;
+                padding: 0;
+            }
+        }
+        
+        @media (max-width: 375px) {
+            .glass-card {
+                transform: scale(0.75); /* Increased from 0.6 for larger inactive cards */
+            }
+            
+            .glass-card.active {
+                transform: scale(0.9);
+                width: 150px;
+                height: 130px;
+            }
+            
+            .glass-card:not(.active) {
+                margin-top: -10px; /* Reduced vertical distance */
+            }
+            
+            /* Ensure the title has enough space but not too much */
+            .carousel-container {
+                top: 32% !important; /* Reduced from 40% */
+            }
+        }
+
+        /* Fix: Add proper container height for desktop view */
+        @media (min-aspect-ratio: 1/1) and (min-width: 769px) {
+            .carousel-container {
+                height: auto;
+                min-height: 280px; /* Enough room for the card + transform */
+                position: absolute;
+                bottom: 140px; /* Adjusted position to ensure cards are fully visible */
+                left: 0;
+                right: 0;
+            }
+        }
+    </style>
+    <style>
+/* From styles.css */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Arial', sans-serif;
+    background-color: rgb(240, 240, 240);
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2vh;
+    overflow: hidden;
+}
+
+.hero-container {
+    width: 100%;
+    height: 96vh;
+    border-radius: 16px;
+    background-image: url('https://cdn-uploads.huggingface.co/production/uploads/6479f6dbed75e95d3e97bb4d/W_OaxgxXPxUsanOTCJvzB.png');
+    background-size: cover;
+    background-position: center;
+    position: relative;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+}
+
+.hero-content {
+    position: absolute;
+    top: 18%;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgb(10, 10, 10);
+}
+
+.hero-content h1 {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    font-weight: 700;
+    color: rgb(10, 10, 10);
+}
+
+.hero-content p {
+    font-size: 1.5rem;
+    max-width: 60%;
+    color: rgb(10, 10, 10);
+}
+
+/* Glass Container Styles - DYNAMIC OUTLINE */
+.glass-container {
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-radius: 24px;
+    /* Remove the simple border, we'll use a pseudo-element for the dynamic border */
+    border: none;
+    box-shadow: none;
+    padding: 20px 30px;
+    margin: 0 auto;
+    max-width: 95%;
+    width: auto;
+    display: inline-block;
+    position: relative;
+    z-index: 15;
+    overflow: visible;
+}
+
+/* Create a dynamic border with a pseudo-element */
+.glass-container::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 24px;
+    z-index: -1;
+    /* Default horizontal outline position for center item (Camera) */
+    background: linear-gradient(90deg, 
+        rgba(255, 255, 255, 0.08) 0%, /* Greatly reduced opacity from 0.25 to 0.08 */
+        rgba(255, 255, 255, 0.08) 30%, /* Greatly reduced opacity from 0.25 to 0.08 */
+        rgba(255, 255, 255, 0.6) 50%, 
+        rgba(255, 255, 255, 0.08) 70%, /* Greatly reduced opacity from 0.25 to 0.08 */
+        rgba(255, 255, 255, 0.08) 100% /* Greatly reduced opacity from 0.25 to 0.08 */
+    );
+    /* Make only the outline visible by creating a cutout */
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    -webkit-mask-composite: source-out;
+    padding: 2px; /* This controls border thickness */
+    box-sizing: border-box;
+}
+
+/* Card-specific dynamic borders - these will be toggled by JavaScript */
+.glass-container.highlight-card-0::before {
+    background: linear-gradient(90deg, 
+        rgba(255, 255, 255, 0.6) 0%, 
+        rgba(255, 255, 255, 0.6) 15%, /* Extend the highlight slightly */
+        rgba(255, 255, 255, 0.08) 30%, /* Greatly reduced opacity from 0.25 to 0.08 */
+        rgba(255, 255, 255, 0.08) 100% /* Greatly reduced opacity from 0.25 to 0.08 */
+    );
+}
+
+.glass-container.highlight-card-1::before {
+    background: linear-gradient(90deg, 
+        rgba(255, 255, 255, 0.08) 0%, /* Greatly reduced opacity from 0.25 to 0.08 */
+        rgba(255, 255, 255, 0.6) 35%, /* Changed from 30-50% to 35% for better positioning */
+        rgba(255, 255, 255, 0.6) 45%, /* Changed from 50% to 45% to shift highlight left */
+        rgba(255, 255, 255, 0.08) 60%, /* Changed from 70% to 60% for better positioning */
+        rgba(255, 255, 255, 0.08) 100% /* Greatly reduced opacity from 0.25 to 0.08 */
+    );
+}
+
+.glass-container.highlight-card-2::before {
+    background: linear-gradient(90deg, 
+        rgba(255, 255, 255, 0.08) 0%, /* Greatly reduced opacity from 0.25 to 0.08 */
+        rgba(255, 255, 255, 0.08) 50%, /* Start highlight at same position as card 1 */
+        rgba(255, 255, 255, 0.6) 65%, 
+        rgba(255, 255, 255, 0.08) 80% /* End at 80% to match card 1's length */
+    );
+}
+
+.glass-container.highlight-card-3::before {
+    background: linear-gradient(90deg, 
+        rgba(255, 255, 255, 0.08) 0%, /* Greatly reduced opacity from 0.25 to 0.08 */
+        rgba(255, 255, 255, 0.08) 70%, /* Greatly reduced opacity from 0.25 to 0.08 */
+        rgba(255, 255, 255, 0.6) 85%, 
+        rgba(255, 255, 255, 0.6) 100%
+    );
+}
+
+/* Portrait mode gradient borders */
+@media (max-aspect-ratio: 1/1), (max-width: 768px) {
+    .glass-container::before {
+        /* Default vertical outline position for center item (Camera) */
+        background: linear-gradient(180deg, 
+            rgba(255, 255, 255, 0.08) 0%, /* Greatly reduced opacity from 0.25 to 0.08 */
+            rgba(255, 255, 255, 0.08) 30%, /* Greatly reduced opacity from 0.25 to 0.08 */
+            rgba(255, 255, 255, 0.6) 50%, 
+            rgba(255, 255, 255, 0.08) 70%, /* Greatly reduced opacity from 0.25 to 0.08 */
+            rgba(255, 255, 255, 0.08) 100% /* Greatly reduced opacity from 0.25 to 0.08 */
+        );
+    }
+    
+    .glass-container.highlight-card-0::before {
+        background: linear-gradient(180deg, 
+            rgba(255, 255, 255, 0.6) 5%, 
+            rgba(255, 255, 255, 0.6) 20%, 
+            rgba(255, 255, 255, 0.08) 35%, /* Greatly reduced opacity from 0.25 to 0.08 */
+            rgba(255, 255, 255, 0.08) 100% /* Greatly reduced opacity from 0.25 to 0.08 */
+        );
+    }
+    
+    .glass-container.highlight-card-1::before {
+        background: linear-gradient(180deg, 
+            rgba(255, 255, 255, 0.08) 0%, /* Greatly reduced opacity from 0.25 to 0.08 */
+            rgba(255, 255, 255, 0.6) 35%, /* Changed from 30% to 35% for better positioning */
+            rgba(255, 255, 255, 0.6) 45%, /* Changed from 50% to 45% to shift highlight up */
+            rgba(255, 255, 255, 0.08) 60%, /* Changed from 70% to 60% for better positioning */
+            rgba(255, 255, 255, 0.08) 100% /* Greatly reduced opacity from 0.25 to 0.08 */
+        );
+    }
+    
+    .glass-container.highlight-card-2::before {
+        background: linear-gradient(180deg, 
+            rgba(255, 255, 255, 0.08) 0%, /* Greatly reduced opacity from 0.25 to 0.08 */
+            rgba(255, 255, 255, 0.08) 50%, /* Start highlight at same position as card 1 */
+            rgba(255, 255, 255, 0.6) 65%, 
+            rgba(255, 255, 255, 0.08) 80% /* End at 80% to match card 1's length */
+        );
+    }
+    
+    .glass-container.highlight-card-3::before {
+        background: linear-gradient(180deg, 
+            rgba(255, 255, 255, 0.08) 0%, /* Greatly reduced opacity from 0.25 to 0.08 */
+            rgba(255, 255, 255, 0.08) 70%, /* Greatly reduced opacity from 0.25 to 0.08 */
+            rgba(255, 255, 255, 0.6) 85%, 
+            rgba(255, 255, 255, 0.6) 100%
+        );
+    }
+}
+
+/* Card Carousel Styles */
+.carousel-container {
+    max-width: 100%;
+    padding: 0;
+    margin-bottom: 2rem;
+    overflow: visible; /* Changed from hidden to visible */
+    /* Fix: Add padding to prevent active card from being cut off */
+    padding-top: 30px;
+    display: flex;
+    justify-content: center;
+}
+
+.carousel-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1.5rem;
+    width: 100%;
+    /* Fix: Add padding to ensure active cards have room to expand upward */
+    padding-top: 20px;
+}
+
+.glass-card {
+    cursor: pointer;
+    border-radius: 1.5rem;
+    user-select: none;
+    position: relative;
+    overflow: visible;
+    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    will-change: transform, opacity, box-shadow;
+    border: 2px solid rgba(255, 255, 255, 0.7);
+    z-index: 20;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
+    /* Add opacity transition for smooth fading */
+    opacity: 1;
+    /* Ensure the card is clickable by positioning it above navigation areas */
+    position: relative;
+}
+
+/* Make sure the active card has more presence and space to transform */
+.glass-card.active {
+    /* Increase background opacity for more whiteness while keeping transparency */
+    background: rgba(255, 255, 255, 0.55);
+    /* Brighter border for better visibility */
+    border: 3px solid rgba(255, 255, 255, 0.9);
+    /* Enhanced glow effect */
+    box-shadow: 0 0 25px rgba(255, 255, 255, 0.6);
+    position: relative; /* Ensure positioning context */
+    /* Fix: Adjust to prevent the card from being cut off */
+    margin-top: 0;
+}
+
+/* Add a pulsing animation that can be applied on selection */
+@keyframes pulse {
+    0% {
+        box-shadow: 0 0 20px rgba(255, 255, 255, 0.4);
+        border-color: rgba(255, 255, 255, 0.9);
+        background: rgba(255, 255, 255, 0.55);
+    }
+    50% {
+        box-shadow: 0 0 35px rgba(255, 255, 255, 0.8);
+        border-color: rgba(255, 255, 255, 1);
+        background: rgba(255, 255, 255, 0.65);
+    }
+    100% {
+        box-shadow: 0 0 20px rgba(255, 255, 255, 0.4);
+        border-color: rgba(255, 255, 255, 0.9);
+        background: rgba(255, 255, 255, 0.55);
+    }
+}
+
+.glass-card.pulse {
+    animation: pulse 0.7s ease-in-out;
+}
+
+/* Scroll Indicator Styles */
+.scroll-indicator {
+    padding: 0.5rem 1rem;
+    border-radius: 30px;
+    background-color: rgba(0, 0, 0, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    backdrop-filter: blur(4px);
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    z-index: 30;
+    transition: opacity 0.3s ease;
+}
+
+.indicator-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: rgba(160, 160, 160, 0.6);
+    transition: all 0.3s ease;
+}
+
+.indicator-dot.active {
+    background-color: white !important;
+    transform: scale(1.2);
+    box-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+}
+
+/* Sound Wave Animation Styles */
+.sound-wave-container {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    width: 50px;
+    height: 50px;
+    background-color: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.sound-wave-container.speaking {
+    opacity: 1;
+    visibility: visible;
+}
+
+.sound-wave-icon {
+    width: 30px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.sound-wave-icon span {
+    width: 3px;
+    height: 100%;
+    background-color: #000;
+    border-radius: 3px;
+    animation: sound-wave 1.2s ease-in-out infinite;
+}
+
+.sound-wave-icon span:nth-child(1) {
+    animation-delay: 0s;
+    height: 30%;
+}
+
+.sound-wave-icon span:nth-child(2) {
+    animation-delay: 0.2s;
+    height: 60%;
+}
+
+.sound-wave-icon span:nth-child(3) {
+    animation-delay: 0.4s;
+    height: 80%;
+}
+
+.sound-wave-icon span:nth-child(4) {
+    animation-delay: 0.6s;
+    height: 40%;
+}
+
+.sound-wave-icon span:nth-child(5) {
+    animation-delay: 0.8s;
+    height: 20%;
+}
+
+@keyframes sound-wave {
+    0%, 100% {
+        transform: scaleY(1);
+    }
+    50% {
+        transform: scaleY(2);
+    }
+}
+
+/* Responsive adjustments for sound wave icon */
+@media (max-width: 640px) {
+    .sound-wave-container {
+        top: 15px;
+        left: 15px;
+        width: 40px;
+        height: 40px;
+    }
+    
+    .sound-wave-icon {
+        width: 24px;
+        height: 16px;
+    }
+    
+    .sound-wave-icon span {
+        width: 2px;
+    }
+}
+
+/* Responsive adjustments */
+@media (max-width: 640px) {
+    .carousel-wrapper {
+        gap: 0.75rem;
+    }
+    
+    .glass-card {
+        width: 160px; /* Smaller on mobile */
+        height: 140px;
+        padding: 0.75rem;
+    }
+    
+    .glass-card h3 {
+        font-size: 1.25rem;
+        margin-bottom: 0.25rem;
+    }
+    
+    .card-emoji {
+        font-size: 2.5rem;
+        margin-top: 0.25rem;
+    }
+    
+    .hero-content h1 {
+        font-size: 2.5rem;
+        margin-bottom: 0.5rem;
+    }
+    
+    .hero-content p {
+        font-size: 1.25rem;
+        max-width: 80%;
+    }
+}
+
+/* Extra small screens */
+@media (max-width: 375px) {
+    .glass-card {
+        width: 140px;
+        height: 120px;
+    }
+    
+    .glass-card h3 {
+        font-size: 1rem;
+    }
+    
+    .card-emoji {
+        font-size: 2rem;
+    }
+    
+    .hero-content h1 {
+        font-size: 2rem;
+    }
+    
+    .hero-content p {
+        font-size: 1rem;
+        max-width: 90%;
+    }
+}
+
+/* Navigation area styles */
+.nav-area {
+    position: fixed;
+    top: 0;
+    height: 100vh;
+    width: 50vw;
+    z-index: 10; /* Below the cards z-index of 20 */
+    cursor: pointer;
+    opacity: 0;
+    /* Make sure it doesn't capture events over cards */
+    pointer-events: auto;
+}
+
+/* Screen reader only class */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+
+/* Optional visual feedback for mouse users on hover */
+.nav-area:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+/* Feedback state for touch */
+.nav-area:active {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Portrait orientation specific styles */
+@media (max-aspect-ratio: 1/1), (max-width: 768px) {
+    .carousel-wrapper {
+        flex-direction: column;
+        align-items: center;
+        gap: 0.3rem; /* Reduced from 0.5rem for tighter vertical spacing */
+        width: 100%;
+        padding: 0;
+    }
+    
+    /* Position the nav areas at top and bottom */
+    .nav-area {
+        position: fixed;
+        left: 0;
+        width: 100vw;
+        height: 40vh;
+        z-index: 10; /* Keep below cards */
+    }
+    
+    .nav-area#prevBtn {
+        top: 0;
+        height: 40vh;
+    }
+    
+    .nav-area#nextBtn {
+        top: 60vh;
+        height: 40vh;
+    }
+    
+    /* Implement dock-like behavior with larger inactive cards */
+    .glass-card {
+        width: 140px;
+        height: 120px;
+        margin: 0;
+        transform: scale(0.85); /* Increased from 0.7 for larger inactive cards */
+        transition: all 0.3s ease, opacity 0.3s ease; /* Add opacity to transition */
+        /* Remove the fixed opacity so we can control it with JS */
+        /* opacity: 0.8; */
+    }
+    
+    /* Base state for active card */
+    .glass-card.active {
+        transform: scale(1);
+        opacity: 1 !important; /* Force active card to be fully visible */
+        width: 160px;
+        height: 140px;
+        z-index: 5; /* Ensure active card appears above others */
+        margin: 0.5rem 0; /* Add some spacing for the active card */
+        /* Increase background opacity for more whiteness */
+        background: rgba(255, 255, 255, 0.55);
+        /* Enhance border */
+        border: 3px solid rgba(255, 255, 255, 0.9);
+        box-shadow: 0 0 25px rgba(255, 255, 255, 0.6);
+    }
+    
+    /* Fix positioning for the entire carousel */
+    .carousel-container {
+        position: absolute;
+        top: 28%; /* Reduced from 35% to bring cards closer to subtitle */
+        bottom: auto;
+        left: 0;
+        right: 0;
+        max-height: 70vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow-y: visible;
+        margin: 0 auto;
+        padding: 0;
+        /* Ensure it's above navigation areas */
+        z-index: 15;
+    }
+    
+    /* Additional styling for card contents */
+    .glass-card h3 {
+        font-size: 1.1rem;
+        margin-bottom: 0.25rem;
+        transition: all 0.3s ease;
+    }
+    
+    .card-emoji {
+        font-size: 2.2rem;
+        transition: all 0.3s ease;
+    }
+    
+    .glass-card.active h3 {
+        font-size: 1.25rem;
+    }
+    
+    .glass-card.active .card-emoji {
+        font-size: 2.5rem;
+    }
+
+    .scroll-indicator {
+        bottom: 5vh !important;
+        padding: 0.4rem 0.8rem;
+        gap: 0.5rem;
+    }
+    
+    .indicator-dot {
+        width: 8px;
+        height: 8px;
+    }
+
+    .glass-container {
+        background: transparent;
+        padding: 15px;
+        width: auto;
+        max-width: 80%;
+        overflow: visible;
+        min-height: 240px;
+        /* Border is now handled by ::before */
+        border: none;
+    }
+
+    /* Fixed positioning for carousel container - less space after subtitle */
+    .carousel-container {
+        position: absolute;
+        top: 28% !important; /* Reduced from 35% to bring cards closer to subtitle */
+        bottom: auto !important; /* Override previous settings */
+        left: 0;
+        right: 0;
+        width: 100%;
+        max-height: 65vh; /* Limit height to prevent overflow */
+        overflow-y: auto; /* Allow scrolling if needed */
+        overflow-x: hidden;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin: 0 auto;
+        padding: 0;
+    }
+}
+
+/* Tighter spacing for very small devices */
+@media (max-width: 375px) {
+    .carousel-container {
+        top: 32%; /* Reduced from 40% */
+    }
+    
+    .carousel-wrapper {
+        gap: 0.2rem; /* Reduced from 0.25rem for tighter spacing on small devices */
+    }
+    
+    .glass-card {
+        transform: scale(0.75); /* Increased from 0.6 for larger inactive cards */
+        width: 130px;
+        height: 110px;
+    }
+    
+    .glass-card.active {
+        transform: scale(0.9);
+        width: 150px;
+        height: 130px;
+    }
+    
+    .glass-card:not(.active) {
+        margin-top: -10px; /* Reduced from -20px for less aggressive overlap */
+    }
+
+    .scroll-indicator {
+        bottom: 3vh !important;
+        padding: 0.3rem 0.6rem;
+    }
+    
+    .indicator-dot {
+        width: 6px;
+        height: 6px;
+    }
+
+    .glass-container {
+        background: transparent;
+        padding: 10px;
+        max-width: 85%;
+        /* Border is now handled by ::before */
+        border: none;
+    }
+}
+
+/* Specific desktop styles to fix cut off issue */
+@media (min-aspect-ratio: 1/1) and (min-width: 769px) {
+    .carousel-container {
+        position: absolute;
+        bottom: 140px !important;
+        top: auto !important;
+        min-height: 280px; /* Space for cards even with transforms */
+        padding-top: 30px;
+        overflow: visible;
+    }
+    
+    .carousel-wrapper {
+        padding-top: 20px; /* Extra space at top for transformed cards */
+    }
+    
+    /* Adjust the active card transform to ensure it stays in view */
+    .glass-card.active {
+        transform: translateY(-20px) scale(1.05);
+        will-change: transform;
+    }
+
+    .glass-container {
+        background: transparent;
+        padding: 25px 40px;
+        min-width: 750px;
+        /* Border is now handled by ::before */
+        border: none;
+    }
+}
+
+/* Camera and Image Preview Styles */
+#cameraContainer {
+    background-color: #000;
+    z-index: 100;
+}
+
+#videoElement {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+#captureButton {
+    width: 70px;
+    height: 70px;
+    background-color: rgba(255, 255, 255, 0.8);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+#captureButton div {
+    width: 54px;
+    height: 54px;
+    border: 3px solid #444;
+    border-radius: 50%;
+}
+
+#closeCameraButton {
+    padding: 10px;
+    font-size: 40px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: white;
+    opacity: 0.8;
+}
+
+#closeCameraButton:hover {
+    opacity: 1;
+}
+
+/* Image Preview Modal */
+#imagePreviewModal {
+    backdrop-filter: blur(8px);
+}
+
+#previewImage {
+    max-width: 90vw;
+    max-height: 70vh;
+    object-fit: contain;
+    border-radius: 12px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+}
+
+#confirmImageButton, #cancelImageButton {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 30px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 16px;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+#confirmImageButton:hover, #cancelImageButton:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 15px rgba(0, 0, 0, 0.2);
+}
+
+#confirmImageButton {
+    background-color: #4CAF50;
+    color: white;
+}
+
+#cancelImageButton {
+    background-color: #f44336;
+    color: white;
+}
+
+@media (max-width: 640px) {
+    #captureButton {
+        width: 60px;
+        height: 60px;
+    }
+    
+    #captureButton div {
+        width: 46px;
+        height: 46px;
+    }
+    
+    #confirmImageButton, #cancelImageButton {
+        padding: 10px 20px;
+        font-size: 14px;
+    }
+}
+
+/* Chat Floating Window Styles - COMPLETELY REWORKED */
+#chatSidebar {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.9);
+    width: 90%;
+    max-width: 500px;
+    height: 75vh; /* Increased from 70vh to 75vh */
+    max-height: 700px; /* Increased from 600px to 700px */
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+    /* Critical fix: Remove opacity from transition to prevent inherited opacity transitions */
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0.2s ease;
+    
+    /* Glass effect matching cards - REMOVED WHITE BORDER */
+    background: rgba(255, 255, 255, 0.75); 
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    border: none; /* Removed the white outline */
+    
+    border-radius: 24px;
+    opacity: 0;
+    visibility: hidden;
+    z-index: 50;
+    overflow: hidden;
+    will-change: transform;
+}
+
+/* Stronger fix for all chat elements - prevent any opacity inheritance or transition */
+#chatMessages, 
+.message, 
+.chat-header, 
+.chat-input-area, 
+#chatInput,
+.user-message,
+.assistant-message {
+    opacity: 1 !important;
+    transition: all 0.2s ease !important;
+    transition-property: transform, box-shadow, background-color, border-color !important;
+    /* Explicitly exclude opacity from transitions */
+    transition-property: none !important;
+}
+
+/* Specific fix for messages to render at full opacity immediately */
+.message.user-message,
+.message.assistant-message {
+    opacity: 1 !important;
+    /* Remove the fadeIn animation that affects opacity */
+    animation: none !important;
+}
+
+/* Fix for the chat container open state */
+#chatSidebar.open {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+    visibility: visible;
+}
+
+/* Fix collapsed state to maintain content opacity */
+#chatSidebar.collapsed {
+    transform: translate(-50%, -50%) scale(0.95);
+    opacity: 0.7;
+}
+
+/* Ensure chat content maintains full opacity even when container is collapsed */
+#chatSidebar.collapsed #chatMessages,
+#chatSidebar.collapsed .message,
+#chatSidebar.collapsed .chat-input-area,
+#chatSidebar.collapsed #chatInput,
+#chatSidebar.collapsed #sendButton,
+#chatSidebar.collapsed #micButton {
+    opacity: 1 !important;
+}
+
+/* Override the fadeIn animation that might be causing initial grey appearance */
+@keyframes fadeIn {
+    from { transform: translateY(10px); }
+    to { transform: translateY(0); }
+}
+
+.chat-header {
+    flex-shrink: 0;
+    background: rgba(30, 30, 30, 0.9); /* Removed gradient, using solid color */
+    padding: 1.2rem 1.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top-left-radius: 22px;
+    border-top-right-radius: 22px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.chat-header h2 {
+    color: white;
+    font-weight: 500;
+    font-family: 'Poppins', sans-serif;
+    letter-spacing: 0.5px;
+    font-size: 1.3rem;
+}
+
+#chatMessages {
+    flex: 1;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
+    padding: 1.5rem;
+    background-color: transparent;
+    display: flex;
+    flex-direction: column;
+    -webkit-overflow-scrolling: touch; /* Better scrolling on iOS */
+    scroll-behavior: smooth; /* Smooth scrolling when programmatically changed */
+}
+
+#chatMessages::-webkit-scrollbar {
+    width: 4px;
+}
+
+#chatMessages::-webkit-scrollbar-thumb {
+    background-color: rgba(0, 0, 0, 0.15);
+    border-radius: 2px;
+}
+
+#chatMessages::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+/* REORGANIZED INPUT AREA LAYOUT */
+.chat-input-area {
+    flex-shrink: 0;
+    background-color: rgba(255, 255, 255, 0.3);
+    border-top: 1px solid rgba(255, 255, 255, 0.5);
+    padding: 1rem 1.5rem;
+    border-bottom-left-radius: 22px;
+    border-bottom-right-radius: 22px;
+}
+
+.input-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px; /* Increased spacing between input row and voice button */
+}
+
+#chatInput {
+    flex: 1; /* Take available space but allow room for send button */
+    background-color: rgba(255, 255, 255, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 18px;
+    padding: 0.9rem 1.2rem;
+    outline: none;
+    transition: all 0.2s ease;
+    font-size: 0.95rem;
+    font-family: 'Poppins', sans-serif;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    color: #333;
+    min-width: 0; /* Prevents flex issues */
+}
+
+#chatInput:focus {
+    background-color: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+    border-color: rgba(255, 255, 255, 1);
+}
+
+#chatInput::placeholder {
+    color: rgba(0, 0, 0, 0.4);
+    font-weight: 300;
+}
+
+.input-buttons-container {
+    display: flex;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+#sendButton {
+    width: auto; /* Allow button to size to content */
+    min-width: 120px; /* Wider button */
+    background: linear-gradient(135deg, rgba(74, 144, 226, 0.9) 0%, rgba(46, 103, 218, 0.9) 100%);
+    color: white;
+    border: none;
+    border-radius: 20px; /* Slightly increased for better proportions */
+    height: 60px; /* Much taller button */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px; /* Space between text and icon */
+    cursor: pointer;
+    font-family: 'Poppins', sans-serif;
+    font-weight: 500;
+    font-size: 1.05rem; /* Larger font */
+    padding: 0 1.5rem; /* More horizontal padding */
+    box-shadow: 0 4px 10px rgba(74, 144, 226, 0.25);
+    flex-shrink: 0; /* Prevent button from shrinking */
+    
+    /* Fix the transition by using a dedicated property instead of shorthand */
+    /* This avoids conflicts with other rules */
+    transform-origin: center;
+    will-change: transform, box-shadow;
+    
+    /* Critical: Define each transition property individually for better control */
+    transition-property: transform, box-shadow, background;
+    transition-duration: 0.4s;
+    transition-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+#sendButton:hover {
+    transform: translateY(-3px) scale(1.05); /* Enhanced scale effect */
+    box-shadow: 0 8px 20px rgba(74, 144, 226, 0.4);
+    /* No transition override here to maintain the base transition */
+}
+
+#sendButton:active {
+    transform: translateY(0) scale(0.97); /* Enhanced press effect */
+    /* Only override the duration for a snappier response on click */
+    transition-duration: 0.15s;
+}
+
+#sendButton svg {
+    width: 20px; /* Larger icon */
+    height: 20px;
+    /* Make the icon transition with its own property to prevent conflicts */
+    transition: transform 0.3s ease;
+}
+
+#micButton {
+    width: 100%; /* Full width for voice button */
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(240, 240, 240, 0.9) 100%);
+    color: #333;
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 24px; /* Increased border radius */
+    height: 72px; /* Much taller button to be more substantial */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px; /* More space between text and icon */
+    cursor: pointer;
+    font-family: 'Poppins', sans-serif;
+    font-weight: 500;
+    font-size: 1.1rem; /* Larger font */
+    padding: 0 1.5rem;
+    box-shadow: 0 6px 15px rgba(0, 0, 0, 0.08);
+    position: relative;
+    overflow: hidden; /* For shine effect */
+    
+    /* Fix the transition by using dedicated properties */
+    transform-origin: center;
+    will-change: transform, box-shadow, background;
+    
+    /* Critical: Define each transition property individually */
+    transition-property: transform, box-shadow, background, color, border-color;
+    transition-duration: 0.4s;
+    transition-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+#micButton:hover {
+    transform: scale(1.03); /* Enhanced scale effect */
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(245, 245, 245, 1) 100%);
+    /* No transition override to maintain the base transition */
+}
+
+#micButton:active {
+    transform: scale(0.97); /* Enhanced press effect */
+    /* Only override duration for active state */
+    transition-duration: 0.15s;
+}
+
+/* Add smooth transition for the mic emoji */
+.mic-emoji {
+    font-size: 1.6rem; /* Larger emoji */
+    /* Use dedicated property instead of inheriting potentially conflicting transitions */
+    transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+    display: inline-block; /* Ensure the transform works properly */
+}
+
+/* Recording state with enhanced effects */
+#micButton.recording {
+    background: linear-gradient(135deg, rgba(255, 91, 91, 0.9) 0%, rgba(243, 58, 58, 0.9) 100%);
+    color: white;
+    border-color: rgba(255, 91, 91, 0.9);
+    box-shadow: 0 4px 15px rgba(255, 91, 91, 0.4);
+    animation: pulse-recording 1.5s infinite;
+    transform: scale(1.03); /* Slightly larger when recording */
+    
+    /* Don't override the main transition properties here */
+    /* Let the original transition handle the change to recording state */
+}
+
+/* Revised pulse animation for smoother effect */
+@keyframes pulse-recording {
+    0% {
+        box-shadow: 0 4px 15px rgba(255, 91, 91, 0.4);
+    }
+    50% {
+        box-shadow: 0 4px 25px rgba(255, 91, 91, 0.7);
+    }
+    100% {
+        box-shadow: 0 4px 15px rgba(255, 91, 91, 0.4);
+    }
+}
+
+/* Add transition for recording state emoji */
+#micButton.recording .mic-emoji {
+    animation: recording-pulse 1.5s infinite alternate;
+}
+
+@keyframes recording-pulse {
+    0% {
+        transform: scale(1);
+    }
+    100% {
+        transform: scale(1.15);
+    }
+}
+
+/* Changed close button - MORE PROMINENT AND RED */
+#closeChatBtn {
+    background: rgba(255, 75, 75, 0.8);
+    border: none;
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    color: white;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+#closeChatBtn svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+}
+
+#closeChatBtn:hover {
+    background: rgb(255, 75, 75);
+    transform: rotate(90deg);
+    box-shadow: 0 4px 12px rgba(255, 75, 75, 0.5);
+}
+
+.message {
+    max-width: 80%;
+    padding: 1rem 1.2rem;
+    margin-bottom: 1.25rem;
+    border-radius: 1.2rem;
+    position: relative;
+    animation: fadeIn 0.3s ease-out;
+    font-family: 'Poppins', sans-serif;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+}
+
+@keyframes fadeIn {
+    from { transform: translateY(10px); }
+    to { transform: translateY(0); }
+}
+
+/* Changed user message - MORE SATURATED COLOR */
+.user-message {
+    background: rgba(74, 144, 226, 0.8); /* Much more saturated blue */
+    color: white; /* Changed text to white for better readability */
+    border-bottom-right-radius: 0.4rem;
+    align-self: flex-end;
+    margin-left: auto;
+    border: none;
+    box-shadow: 0 2px 8px rgba(74, 144, 226, 0.3);
+}
+
+.assistant-message {
+    background: rgba(255, 255, 255, 0.5);
+    color: #333;
+    border-bottom-left-radius: 0.4rem;
+    align-self: flex-start;
+    margin-right: auto;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+}
+
+/* Responsive adjustments for chat */
+@media (max-width: 640px) {
+    #chatSidebar {
+        width: 95%;
+        height: 80vh; /* Keep the original height for mobile */
+    }
+    
+    .message {
+        max-width: 90%;
+        padding: 0.9rem 1.1rem;
+        font-size: 0.9rem;
+    }
+    
+    .chat-header {
+        padding: 1rem 1.25rem;
+    }
+    
+    .chat-header h2 {
+        font-size: 1.2rem;
+    }
+    
+    .chat-input-area {
+        padding: 0.9rem 1.25rem;
+    }
+    
+    #chatInput {
+        padding: 0.8rem 1.1rem;
+    }
+    
+    .input-row {
+        gap: 8px;
+    }
+    
+    #sendButton {
+        height: 55px; /* Still tall on mobile */
+        font-size: 1rem;
+        min-width: 110px;
+        padding: 0 1.2rem;
+        
+        /* Maintain consistent transition properties on mobile */
+        transition-property: transform, box-shadow, background;
+        transition-duration: 0.4s;
+        transition-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+    }
+    
+    #micButton {
+        height: 64px; /* Still very substantial on mobile */
+        font-size: 1rem;
+        
+        /* Maintain consistent transition properties on mobile */
+        transition-property: transform, box-shadow, background, color, border-color;
+        transition-duration: 0.4s;
+        transition-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+    }
+    
+    .mic-emoji {
+        font-size: 1.5rem; /* Still large emoji on mobile */
+    }
+
+    /* Ensure hover effects work properly on touch devices */
+    #sendButton:hover, #micButton:hover {
+        transition-duration: 0.3s;
+    }
+    
+    #sendButton:active, #micButton:active {
+        transition-duration: 0.15s;
+    }
+}
+
+/* Image preview in chat - different styling for user vs assistant */
+.image-preview-container {
+    padding: 0.8rem !important;
+}
+
+.assistant-message.image-preview-container {
+    background: rgba(255, 255, 255, 0.7) !important;
+}
+
+.user-message.image-preview-container {
+    background: rgba(74, 144, 226, 0.6) !important;
+    align-self: flex-end;
+    margin-left: auto;
+}
+
+.chat-image-preview {
+    max-width: 100%;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    margin-bottom: 6px;
+}
+</style>
+</head>
+<body class="flex items-center justify-center h-screen bg-gray-100 p-8">
+    <div class="w-full h-[96vh] rounded-2xl bg-cover bg-center relative shadow-lg overflow-hidden" 
+         style="background-image: url('https://cdn-uploads.huggingface.co/production/uploads/6479f6dbed75e95d3e97bb4d/W_OaxgxXPxUsanOTCJvzB.png')">
+        
+        <!-- Sound Wave Icon Container - Added for TTS feedback -->
+        <div id="sound-wave-container" class="sound-wave-container">
+            <div class="sound-wave-icon">
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+        
+        <div class="absolute inset-x-0 top-[10%] text-white text-center">
+            <h1 class="text-5xl sm:text-7xl md:text-8xl font-semibold leading-tight mb-2 sm:mb-4 tracking-tight font-inter"
+                style="color: rgb(10, 10, 10);">
+                <span class="partial-underline">Nethra</span>
+            </h1>
+            <p class="text-xl sm:text-2xl md:text-4xl font-caveat max-w-[80%] sm:max-w-[60%] mx-auto mb-4 sm:mb-8"
+                style="color: rgb(10, 10, 10);">
+                AI-powered vision assistant
+            </p>
+        </div>
+        
+        <!-- Carousel Container - Now properly positioned with enough space -->
+        <div class="absolute inset-x-0 carousel-container" style="bottom: 140px;">
+            <!-- Glass Container for visual effect -->
+            <div class="glass-container">
+                <div class="flex justify-center items-center w-full space-x-0 carousel-wrapper">
+                    <!-- Card 1: Gallery -->
+                    <div class="glass-card rounded-2xl p-8 flex flex-col items-center justify-center card" data-index="0">
+                        <h3 class="text-2xl font-semibold mb-4 text-gray-900">Gallery</h3>
+                        <div class="card-emoji mt-2">🖼️</div>
+                    </div>
+                    
+                    <!-- Card 2: Camera (Default) -->
+                    <div class="glass-card active rounded-2xl p-8 flex flex-col items-center justify-center card" data-index="1">
+                        <h3 class="text-2xl font-semibold mb-4 text-gray-900">Camera</h3>
+                        <div class="card-emoji mt-2">📷</div>
+                    </div>
+                    
+                    <!-- Card 3: Chat -->
+                    <div class="glass-card rounded-2xl p-8 flex flex-col items-center justify-center card" data-index="2">
+                        <h3 class="text-2xl font-semibold mb-4 text-gray-900">Chat</h3>
+                        <div class="card-emoji mt-2">💬</div>
+                    </div>
+                    
+                    <!-- Card 4: Help -->
+                    <div class="glass-card rounded-2xl p-8 flex flex-col items-center justify-center card" data-index="3">
+                        <h3 class="text-2xl font-semibold mb-4 text-gray-900">Help</h3>
+                        <div class="card-emoji mt-2">❓</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Add Scroll Indicator -->
+        <div class="scroll-indicator absolute bottom-10 left-1/2 transform -translate-x-1/2 bg-black bg-opacity-75 rounded-full px-3 py-2 flex items-center justify-center space-x-3">
+            <div class="indicator-dot w-2.5 h-2.5 rounded-full bg-gray-400" data-index="0"></div>
+            <div class="indicator-dot w-2.5 h-2.5 rounded-full bg-white active" data-index="1"></div>
+            <div class="indicator-dot w-2.5 h-2.5 rounded-full bg-gray-400" data-index="2"></div>
+            <div class="indicator-dot w-2.5 h-2.5 rounded-full bg-gray-400" data-index="3"></div>
+        </div>
+    </div>
+    
+    <!-- Hidden inputs for file handling -->
+    <input type="file" id="galleryInput" accept="image/*" style="display: none;">
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display: none;">
+    
+    <!-- Camera video element (hidden by default) -->
+    <div id="cameraContainer" class="fixed inset-0 bg-black z-50 items-center justify-center" style="display: none;">
+        <video id="videoElement" autoplay playsinline class="max-h-full max-w-full"></video>
+        <div class="absolute bottom-10 left-0 right-0 flex justify-center">
+            <button id="captureButton" class="bg-white rounded-full w-16 h-16 flex items-center justify-center shadow-lg">
+                <div class="w-12 h-12 rounded-full border-2 border-gray-400"></div>
+            </button>
+        </div>
+        <button id="closeCameraButton" class="absolute top-5 right-5 text-white text-3xl">&times;</button>
+    </div>
+    
+    <!-- Hidden image preview modal (kept for compatibility but not used) -->
+    <div id="imagePreviewModal" class="fixed inset-0 bg-black bg-opacity-90 z-50 flex items-center justify-center" style="display: none;">
+        <div class="relative max-w-[90vw] max-h-[90vh]">
+            <img id="previewImage" class="max-h-[80vh] max-w-[90vw] object-contain" src="" alt="Selected image">
+        </div>
+    </div>
+    
+    <!-- Full screen navigation areas - Increased size and improved accessibility -->
+    <div class="nav-area left-0" id="prevBtn" role="button" aria-label="Previous feature"></div>
+    <div class="nav-area right-0" id="nextBtn" role="button" aria-label="Next feature"></div>
+    
+    <!-- Add an instructions element for screen readers that works for both orientations -->
+    <div class="sr-only" aria-live="polite">
+        Use swipe gestures or tap the edges of the screen to navigate between features.
+        In portrait mode, swipe up and down. In landscape mode, swipe left and right.
+        Tap on a feature to activate it.
+    </div>
+    
+    <!-- Chat Floating Window (was Bottom Bar/Sidebar) -->
+    <div id="chatOverlay" class="fixed inset-0 bg-black bg-opacity-50 z-40 hidden"></div>
+    <div id="chatSidebar" class="fixed z-50 flex flex-col">
+        <!-- Header -->
+        <div class="chat-header" id="chatHeader">
+            <h2 class="text-xl font-semibold">Chat with Nethra</h2>
+            <button id="closeChatBtn" aria-label="Close chat">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                    <path d="M18.3 5.71a.996.996 0 00-1.41 0L12 10.59 7.11 5.7A.996.996 0 105.7 7.11L10.59 12 5.7 16.89a.996.996 0 101.41 1.41L12 13.41l4.89 4.89a.996.996 0 101.41-1.41L13.41 12l4.89-4.89c.38-.38.38-1.02 0-1.4z"/>
+                </svg>
+            </button>
+        </div>
+        
+        <!-- Chat Messages -->
+        <div id="chatMessages" class="flex-grow overflow-y-auto p-4 space-y-3"></div>
+        
+        <!-- Input Area - REORGANIZED LAYOUT -->
+        <div class="chat-input-area">
+            <div class="input-row">
+                <input id="chatInput" type="text" placeholder="Type your message...">
+                <button id="sendButton" class="flex items-center justify-center">
+                    <span>Send</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                    </svg>
+                </button>
+            </div>
+            <button id="micButton" class="flex items-center justify-center">
+                <span>Voice Input</span>
+                <span class="mic-emoji">🎙️</span>
+            </button>
+        </div>
+    </div>
+    
+    <!-- Replace inline script with external script references - UPDATED ORDER -->
+    <script>
+/* From config.js */
+/**
+ * Configuration file for Nethra
+ */
+
+// Backend API endpoints
+const CONFIG = {
+    // Backend URLs - update with your actual backend URLs
+    // You may need to replace this with dynamic URL retrieval if needed
+    BACKEND_URL: '{{ ngrok_url }}', // Will be replaced by your backend URL
+    PROCESS_ENDPOINT: '/process',
+    CHAT_ENDPOINT: '/chat',
+    
+    // Default settings
+    IMAGE_PROCESSING: {
+        MAX_WIDTH: 1024,
+        MAX_HEIGHT: 768,
+        QUALITY: 0.8,
+        SENSITIVITY: '0.3'
+    }
+};
+
+// Create full URLs
+CONFIG.PROCESS_URL = CONFIG.BACKEND_URL + CONFIG.PROCESS_ENDPOINT;
+CONFIG.CHAT_URL = CONFIG.BACKEND_URL + CONFIG.CHAT_ENDPOINT;
+
+// Make configuration available globally
+window.APP_CONFIG = CONFIG;
+
+</script>
+    <script>
+/* From utils.js */
+/**
+ * Utility functions for Nethra
+ */
+
+const Utils = {
+    /**
+     * Converts a base64 image string to a Blob
+     * @param {string} base64 - Base64 encoded image string
+     * @param {string} mimeType - MIME type of the image
+     * @returns {Blob} - Image as Blob object
+     */
+    base64ToBlob(base64, mimeType = 'image/jpeg') {
+        const byteString = atob(base64.split(',')[1]);
+        const ab = new ArrayBuffer(byteString.length);
+        const ia = new Uint8Array(ab);
+        
+        for (let i = 0; i < byteString.length; i++) {
+            ia[i] = byteString.charCodeAt(i);
+        }
+        
+        return new Blob([ab], { type: mimeType });
+    },
+    
+    /**
+     * Resizes an image to fit within specified dimensions while maintaining aspect ratio
+     * @param {HTMLImageElement} image - Image element to resize
+     * @param {number} maxWidth - Maximum width constraint
+     * @param {number} maxHeight - Maximum height constraint
+     * @returns {HTMLCanvasElement} - Canvas with resized image
+     */
+    resizeImage(image, maxWidth, maxHeight) {
+        const canvas = document.createElement('canvas');
+        let width = image.width;
+        let height = image.height;
+        
+        // Calculate new dimensions
+        if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+        }
+        
+        if (height > maxHeight) {
+            width = Math.round((width * maxHeight) / height);
+            height = maxHeight;
+        }
+        
+        // Set canvas dimensions and draw resized image
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0, width, height);
+        
+        return canvas;
+    },
+    
+    /**
+     * Converts an image data URL to a resized blob
+     * @param {string} dataUrl - Image data URL
+     * @param {number} maxWidth - Maximum width constraint
+     * @param {number} maxHeight - Maximum height constraint
+     * @param {number} quality - JPEG quality (0-1)
+     * @returns {Promise<Blob>} - Promise resolving to the resized image blob
+     */
+    async dataUrlToResizedBlob(dataUrl, maxWidth, maxHeight, quality = 0.8) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+                const resizedCanvas = this.resizeImage(img, maxWidth, maxHeight);
+                resizedCanvas.toBlob(blob => {
+                    if (blob) {
+                        resolve(blob);
+                    } else {
+                        reject(new Error('Failed to create blob from canvas'));
+                    }
+                }, 'image/jpeg', quality);
+            };
+            img.onerror = () => reject(new Error('Failed to load image'));
+            img.src = dataUrl;
+        });
+    },
+
+    /**
+     * Initializes the application's communication between components
+     */
+    initAppCommunication() {
+        // Wait for DOM to be fully loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            // Make carousel instance accessible to other components
+            if (window.carousel === undefined) {
+                // Store instance once it's created elsewhere
+                Object.defineProperty(window, 'carousel', {
+                    set: function(instance) {
+                        if (instance && typeof instance.playWelcomeMessage === 'function') {
+                            this._carousel = instance;
+                        }
+                    },
+                    get: function() {
+                        return this._carousel;
+                    }
+                });
+            }
+        });
+    }
+};
+
+// Initialize component communication
+Utils.initAppCommunication();
+
+// Make utilities available globally
+window.Utils = Utils;
+
+</script>
+    <script>
+/* From tts-service.js */
+/**
+ * TTS Service - Manages text-to-speech functionality for Nethra
+ */
+class TTSService {
+    constructor() {
+        this.isSpeaking = false;
+        this.queue = [];
+        this.soundWaveContainer = document.getElementById('sound-wave-container');
+        this.synthesis = window.speechSynthesis;
+        this.hasSpeechSupport = 'speechSynthesis' in window;
+        
+        // Add recording awareness flag
+        this.isRecordingActive = false;
+        
+        // Initialize speech synthesis
+        if (this.hasSpeechSupport) {
+            // Wait for voices to be loaded
+            this.voices = [];
+            this.synthesis.onvoiceschanged = () => {
+                this.voices = this.synthesis.getVoices();
+                // Prefer a natural-sounding voice if available
+                this.preferredVoice = this.findPreferredVoice();
+                console.log("Voices loaded:", this.voices.length, "voices available");
+            };
+            
+            // Initial load of voices (for browsers that don't trigger onvoiceschanged)
+            setTimeout(() => {
+                if (this.voices.length === 0) {
+                    this.voices = this.synthesis.getVoices();
+                    this.preferredVoice = this.findPreferredVoice();
+                    console.log("Voices loaded (timeout):", this.voices.length, "voices available");
+                }
+            }, 100);
+        } else {
+            console.warn('Speech synthesis not supported in this browser.');
+        }
+        
+        // Listen for page visibility changes to restart interrupted speech
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && this.isSpeaking) {
+                // If the page becomes visible again and we were speaking, restart the current utterance
+                this.synthesis.cancel();
+                this.playNextInQueue();
+            }
+        });
+        
+        // Fix for Chrome bug where speechSynthesis stops after ~15 seconds
+        setInterval(() => {
+            if (this.isSpeaking && this.synthesis.speaking) {
+                this.synthesis.pause();
+                this.synthesis.resume();
+            }
+        }, 10000);
+    }
+    
+    // Add method to set recording state
+    setRecordingState(isRecording) {
+        this.isRecordingActive = isRecording;
+        
+        // If recording started, immediately stop any TTS
+        if (isRecording) {
+            this.stop();
+        }
+    }
+    
+    findPreferredVoice() {
+        if (!this.voices.length) return null;
+        
+        // Prefer these voices in order of preference
+        const preferredVoiceNames = [
+            'Google UK English Female',
+            'Microsoft Zira Desktop',
+            'Samantha',
+            'Karen'
+        ];
+        
+        // Try to find a preferred voice
+        for (const name of preferredVoiceNames) {
+            const voice = this.voices.find(v => v.name === name);
+            if (voice) return voice;
+        }
+        
+        // Fallback to any English female voice
+        const englishFemale = this.voices.find(v => 
+            v.lang && v.lang.startsWith('en-') && v.name.includes('Female'));
+        if (englishFemale) return englishFemale;
+        
+        // Fallback to any English voice
+        const english = this.voices.find(v => v.lang && v.lang.startsWith('en-'));
+        if (english) return english;
+        
+        // Last resort: use the first available voice
+        return this.voices[0];
+    }
+    
+    speak(text, immediate = false) {
+        // Don't speak if recording is active
+        if (this.isRecordingActive) {
+            console.log("TTS speak request ignored - recording is active");
+            return Promise.resolve();
+        }
+        
+        if (!this.hasSpeechSupport) return Promise.resolve();
+        
+        // Don't speak empty text
+        if (!text || text.trim() === '') return Promise.resolve();
+        
+        console.log("TTS speak:", text.substring(0, 50) + (text.length > 50 ? "..." : ""));
+        
+        return new Promise((resolve) => {
+            // If immediate, cancel any current speech
+            if (immediate) {
+                this.stop();
+            }
+            
+            // Add to queue
+            this.queue.push({ text, resolve });
+            
+            // If not currently speaking, start the queue
+            if (!this.isSpeaking) {
+                this.playNextInQueue();
+            }
+        });
+    }
+    
+    playNextInQueue() {
+        // Don't start speaking if recording is active
+        if (this.isRecordingActive) {
+            console.log("TTS playback paused - recording is active");
+            this.queue = []; // Clear the queue
+            this.isSpeaking = false;
+            this.hideSoundWaveIcon();
+            return;
+        }
+        
+        if (this.queue.length === 0) {
+            this.hideSoundWaveIcon();
+            this.isSpeaking = false;
+            return;
+        }
+        
+        this.isSpeaking = true;
+        this.showSoundWaveIcon();
+        
+        const { text, resolve } = this.queue.shift();
+        const utterance = new SpeechSynthesisUtterance(text);
+        
+        // Use preferred voice if available
+        if (this.preferredVoice) {
+            utterance.voice = this.preferredVoice;
+        } else {
+            // Try to load voices again if none are available
+            this.voices = this.synthesis.getVoices();
+            if (this.voices.length > 0) {
+                this.preferredVoice = this.findPreferredVoice();
+                if (this.preferredVoice) {
+                    utterance.voice = this.preferredVoice;
+                }
+            }
+        }
+        
+        // Configure utterance
+        utterance.rate = 1.1; // Slightly faster than default
+        utterance.pitch = 1.0;
+        utterance.volume = 1.0;
+        
+        // Set up events
+        utterance.onend = () => {
+            console.log("TTS finished speaking");
+            resolve();
+            // Play next item in queue
+            this.playNextInQueue();
+        };
+        
+        utterance.onerror = (event) => {
+            console.error('TTS error:', event);
+            resolve(); // Resolve anyway to continue the queue
+            this.playNextInQueue();
+        };
+        
+        // Speak the utterance
+        try {
+            console.log("Starting speech...");
+            this.synthesis.speak(utterance);
+        } catch (error) {
+            console.error("Error during speech synthesis:", error);
+            resolve(); // Resolve to continue the queue
+            this.playNextInQueue();
+        }
+    }
+    
+    showSoundWaveIcon() {
+        if (this.soundWaveContainer) {
+            this.soundWaveContainer.classList.add('speaking');
+            this.soundWaveContainer.style.display = 'flex';
+        }
+    }
+    
+    hideSoundWaveIcon() {
+        if (this.soundWaveContainer) {
+            this.soundWaveContainer.classList.remove('speaking');
+            setTimeout(() => {
+                if (!this.isSpeaking) {
+                    this.soundWaveContainer.style.display = 'none';
+                }
+            }, 300); // Allow time for animation to complete
+        }
+    }
+    
+    stop() {
+        if (!this.hasSpeechSupport) return;
+        
+        console.log("TTS stopping speech");
+        
+        // Cancel any ongoing speech synthesis
+        this.synthesis.cancel();
+        
+        // Clear the queue to prevent pending announcements
+        this.queue = [];
+        
+        // Reset speaking state
+        this.isSpeaking = false;
+        
+        // Hide the sound wave icon
+        this.hideSoundWaveIcon();
+    }
+}
+
+// Initialize TTS service globally
+window.ttsService = new TTSService();
+
+</script>
+    <script>
+/* From image-handler.js */
+/**
+ * Image Handler - Manages image capture from camera and gallery selection
+ */
+class ImageHandler {
+    constructor() {
+        // DOM elements
+        this.galleryInput = document.getElementById('galleryInput');
+        this.cameraInput = document.getElementById('cameraInput');
+        this.cameraContainer = document.getElementById('cameraContainer');
+        this.videoElement = document.getElementById('videoElement');
+        this.captureButton = document.getElementById('captureButton');
+        this.closeCameraButton = document.getElementById('closeCameraButton');
+        this.imagePreviewModal = document.getElementById('imagePreviewModal');
+        this.previewImage = document.getElementById('previewImage');
+        this.confirmImageButton = document.getElementById('confirmImageButton');
+        this.cancelImageButton = document.getElementById('cancelImageButton');
+        
+        // Store the captured/selected image
+        this.selectedImage = null;
+        this.selectedImageBlob = null;
+        this.mediaStream = null;
+        
+        // Results from image processing
+        this.processedImageBase64 = null;
+        this.depthMapBase64 = null;
+        this.imageDescription = null;
+        this.depthInfoLines = null;
+        
+        // Processing state
+        this.isProcessing = false;
+        
+        // Whether we're using native camera vs API
+        this.usingNativeCamera = false;
+        
+        // Initialize the event listeners
+        this.initEventListeners();
+        
+        // Get TTS service reference
+        this.ttsService = window.ttsService;
+        
+        // Get configuration
+        this.config = window.APP_CONFIG || {
+            PROCESS_URL: '{{ ngrok_url }}/process',
+            IMAGE_PROCESSING: {
+                MAX_WIDTH: 1024,
+                MAX_HEIGHT: 768,
+                QUALITY: 0.8,
+                SENSITIVITY: '0.3'
+            }
+        };
+    }
+    
+    initEventListeners() {
+        // Gallery input change event
+        this.galleryInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                this.handleSelectedFile(e.target.files[0]);
+            }
+        });
+        
+        // Camera input for devices that use native camera
+        this.cameraInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                this.usingNativeCamera = true;
+                this.handleSelectedFile(e.target.files[0]);
+            }
+        });
+        
+        // Camera capture button
+        this.captureButton.addEventListener('click', () => {
+            this.capturePhoto();
+        });
+        
+        // Close camera button
+        this.closeCameraButton.addEventListener('click', () => {
+            this.closeCamera();
+        });
+    }
+    
+    openGallery() {
+        // Interrupt any ongoing speech
+        this.ttsService.stop();
+        
+        // Start opening the gallery immediately - don't wait for speech
+        this.galleryInput.click();
+        
+        // Announce in parallel with the action
+        this.ttsService.speak("Opening gallery. Please select an image.", false);
+    }
+    
+    openCamera() {
+        // Interrupt any ongoing speech
+        this.ttsService.stop();
+        
+        // First try to use the camera API
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            // Start opening the camera immediately - don't wait for speech
+            navigator.mediaDevices.getUserMedia({ 
+                video: { 
+                    facingMode: 'environment',
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 }
+                } 
+            })
+            .then(stream => {
+                this.mediaStream = stream;
+                this.videoElement.srcObject = stream;
+                this.cameraContainer.style.display = 'flex';
+            })
+            .catch(err => {
+                console.error("Error accessing camera: ", err);
+                // Fall back to input[capture] method
+                this.fallbackToNativeCamera();
+            });
+            
+            // Announce in parallel with the action
+            this.ttsService.speak("Opening camera. Position your subject and tap to capture.", false);
+        } else {
+            // Fallback for browsers/devices without mediaDevices support
+            this.fallbackToNativeCamera();
+        }
+    }
+    
+    fallbackToNativeCamera() {
+        // Interrupt any ongoing speech
+        this.ttsService.stop();
+        
+        // Open the native camera immediately
+        this.usingNativeCamera = true;
+        this.cameraInput.click();
+        
+        // Announce in parallel
+        this.ttsService.speak("Opening device camera...", false);
+    }
+    
+    capturePhoto() {
+        if (!this.mediaStream) return;
+        
+        // Create canvas and draw video frame
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        
+        // Set canvas size to match video dimensions
+        canvas.width = this.videoElement.videoWidth;
+        canvas.height = this.videoElement.videoHeight;
+        
+        // Draw the video frame to the canvas
+        context.drawImage(this.videoElement, 0, 0, canvas.width, canvas.height);
+        
+        // Convert to image data
+        const imageData = canvas.toDataURL('image/jpeg');
+        this.selectedImage = imageData;
+        
+        // Convert to blob with proper sizing
+        canvas.toBlob(async (blob) => {
+            this.selectedImageBlob = blob;
+            
+            // Play camera shutter sound
+            this.playShutterSound();
+            
+            // Close camera
+            this.closeCamera();
+            
+            // Process the image
+            this.ttsService.speak("Photo captured. Processing image...", false);
+            await this.processImage(imageData);
+            
+            // Update chat with the selected image if chat service exists
+            if (window.chatService) {
+                window.chatService.setImage(imageData);
+                if (this.processedImageBase64) {
+                    window.chatService.setProcessedImage(this.processedImageBase64);
+                }
+            }
+        }, 'image/jpeg', this.config.IMAGE_PROCESSING.QUALITY);
+    }
+    
+    handleSelectedFile(file) {
+        // Read the file
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+            try {
+                // Store the image data
+                this.selectedImage = e.target.result;
+                
+                // Convert to blob with proper sizing
+                this.selectedImageBlob = await window.Utils.dataUrlToResizedBlob(
+                    this.selectedImage,
+                    this.config.IMAGE_PROCESSING.MAX_WIDTH,
+                    this.config.IMAGE_PROCESSING.MAX_HEIGHT,
+                    this.config.IMAGE_PROCESSING.QUALITY
+                );
+                
+                // Process image immediately
+                this.ttsService.stop();
+                this.ttsService.speak("Image selected. Processing...", false);
+                await this.processImage(this.selectedImage);
+                
+                // Update chat with the selected image if chat service exists
+                if (window.chatService) {
+                    window.chatService.setImage(this.selectedImage);
+                    if (this.processedImageBase64) {
+                        window.chatService.setProcessedImage(this.processedImageBase64);
+                    }
+                }
+            } catch (error) {
+                console.error("Error processing selected file:", error);
+                this.ttsService.speak("Sorry, there was a problem processing your image. Please try again.", true);
+            }
+        };
+        reader.readAsDataURL(file);
+    }
+    
+    closeCamera() {
+        // Stop the media stream
+        if (this.mediaStream) {
+            this.mediaStream.getTracks().forEach(track => track.stop());
+            this.mediaStream = null;
+        }
+        
+        // Hide the camera container
+        this.cameraContainer.style.display = 'none';
+        this.videoElement.srcObject = null;
+    }
+    
+    playShutterSound() {
+        // Create a quick camera shutter sound
+        const context = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        
+        oscillator.type = 'sine';
+        oscillator.frequency.value = 800;
+        gain.gain.value = 0.1;
+        
+        oscillator.start();
+        
+        // Quickly fade out for a "click" effect
+        gain.gain.exponentialRampToValueAtTime(0.00001, context.currentTime + 0.1);
+        
+        // Stop after the sound
+        setTimeout(() => {
+            oscillator.stop();
+        }, 100);
+    }
+    
+    async processImage(imageData) {
+        if (this.isProcessing) {
+            this.ttsService.speak("Please wait, I'm still processing the image.", true);
+            return;
+        }
+        
+        this.isProcessing = true;
+        
+        try {
+            // Prepare form data for the API request
+            const formData = new FormData();
+            
+            // Add the image - use blob for better efficiency if available
+            if (this.selectedImageBlob) {
+                formData.append('image', this.selectedImageBlob);
+            } else {
+                // Convert data URL to blob if needed
+                const blob = await window.Utils.dataUrlToResizedBlob(
+                    imageData,
+                    this.config.IMAGE_PROCESSING.MAX_WIDTH,
+                    this.config.IMAGE_PROCESSING.MAX_HEIGHT,
+                    this.config.IMAGE_PROCESSING.QUALITY
+                );
+                formData.append('image', blob);
+            }
+            
+            // Add sensitivity parameter
+            formData.append('sensitivity', this.config.IMAGE_PROCESSING.SENSITIVITY);
+            
+            // Show processing indicator
+            this.ttsService.speak("Processing image, please wait...", false);
+            
+            // Send the request to the backend
+            const response = await fetch(this.config.PROCESS_URL, {
+                method: 'POST',
+                body: formData
+            });
+            
+            // Check if response is OK
+            if (!response.ok) {
+                throw new Error(`HTTP error ${response.status}`);
+            }
+            
+            // Parse the response
+            const data = await response.json();
+            
+            // Check for errors in the response
+            if (data.error) {
+                throw new Error(data.error);
+            }
+            
+            // Store the results
+            this.processedImageBase64 = data.processed_image;
+            this.depthMapBase64 = data.depth_map;
+            this.imageDescription = data.description;
+            this.depthInfoLines = data.depth_info_lines;
+            
+            console.log("Image processing complete. Description received, processed images ready.");
+            
+            // Update chat service with all processed data
+            if (window.chatService) {
+                window.chatService.setProcessedImage(this.processedImageBase64);
+                window.chatService.setDepthMap(this.depthMapBase64);
+                window.chatService.setDepthInfoLines(this.depthInfoLines);
+            }
+            
+            // Announce the description
+            this.ttsService.speak("Image analysis complete. " + this.imageDescription, true);
+            
+            // Always open chat after processing an image
+            if (window.chatService) {
+                // Open the chat with the image and all its analysis data
+                window.chatService.openChatWithImageAndAnalysisData(
+                    imageData, 
+                    this.processedImageBase64,
+                    this.depthMapBase64,
+                    this.imageDescription,
+                    this.depthInfoLines
+                );
+            }
+            
+            // Reset processing flag
+            this.isProcessing = false;
+            
+        } catch (error) {
+            // Log and announce the error
+            console.error("Error processing image:", error);
+            this.ttsService.speak("Sorry, there was a problem processing your image. Please try again.", true);
+            
+            // Reset processing flag
+            this.isProcessing = false;
+            
+            // Open chat even on error
+            if (window.chatService) {
+                window.chatService.openChatWithImage(imageData);
+            }
+        }
+    }
+}
+
+// Initialize image handler globally
+window.imageHandler = new ImageHandler();
+
+</script>
+    <script>
+/* From chat-service.js */
+/**
+ * Chat Service - Manages chat interactions for Nethra
+ */
+class ChatService {
+    constructor() {
+        // DOM elements
+        this.chatSidebar = document.getElementById('chatSidebar');
+        this.chatHeader = document.getElementById('chatHeader');
+        this.chatOverlay = document.getElementById('chatOverlay');
+        this.chatMessages = document.getElementById('chatMessages');
+        this.chatInput = document.getElementById('chatInput');
+        this.micButton = document.getElementById('micButton');
+        this.sendButton = document.getElementById('sendButton');
+        this.closeChatBtn = document.getElementById('closeChatBtn');
+        
+        // Chat state
+        this.isOpen = false;
+        this.isCollapsed = false;
+        this.messageHistory = [];
+        this.isRecording = false;
+        
+        // Get configuration
+        this.config = window.APP_CONFIG || {
+            CHAT_URL: '{{ ngrok_url }}/chat'
+        };
+        
+        // Current image data (if any)
+        this.currentImage = null;
+        this.processedImage = null;
+        this.depthMap = null;
+        this.depthInfoLines = null;
+        
+        // Speech recognition
+        this.recognition = null;
+        this.setupSpeechRecognition();
+        
+        // TTS service reference
+        this.ttsService = window.ttsService;
+        
+        // Initialize event listeners
+        this.initEventListeners();
+        
+        // Flag to track first-time opening
+        this.firstOpen = true;
+        
+        // Flag to control auto-scrolling behavior
+        this.shouldAutoScroll = true;
+        
+        // Track user scroll interactions
+        this.setupScrollTracking();
+        
+        // Welcome message
+        this.welcomeMessage = "Select or capture an image using the Gallery or Camera options to get started.";
+    }
+    
+    initEventListeners() {
+        // Send message on button click
+        this.sendButton.addEventListener('click', (e) => {
+            e.stopPropagation(); // Stop event from bubbling up
+            this.sendMessage();
+        });
+        
+        // Send message on Enter key
+        this.chatInput.addEventListener('keypress', (e) => {
+            e.stopPropagation(); // Stop event from bubbling up
+            if (e.key === 'Enter') {
+                this.sendMessage();
+            }
+        });
+        
+        // Prevent click events from bubbling up from the chat input
+        this.chatInput.addEventListener('click', (e) => {
+            e.stopPropagation();
+        });
+        
+        // Prevent mousedown events from bubbling up from the chat input
+        this.chatInput.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+        });
+        
+        // Prevent touchstart events from bubbling up from the chat input
+        this.chatInput.addEventListener('touchstart', (e) => {
+            e.stopPropagation();
+        });
+        
+        // Add event stopping to the entire chat sidebar to contain all events
+        this.chatSidebar.addEventListener('click', (e) => {
+            e.stopPropagation();
+        });
+        
+        this.chatSidebar.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+        });
+        
+        this.chatSidebar.addEventListener('touchstart', (e) => {
+            e.stopPropagation();
+        });
+        
+        // Toggle voice input
+        this.micButton.addEventListener('click', (e) => {
+            e.stopPropagation(); // Stop event from bubbling up
+            this.toggleVoiceInput();
+        });
+        
+        // Close chat on close button click
+        this.closeChatBtn.addEventListener('click', (e) => {
+            e.stopPropagation(); // Stop event from bubbling up
+            this.closeChat();
+        });
+        
+        // Close chat when clicking overlay
+        this.chatOverlay.addEventListener('click', () => {
+            this.closeChat();
+        });
+        
+        // Focus input when chat opens
+        this.chatSidebar.addEventListener('transitionend', () => {
+            if (this.isOpen) {
+                this.chatInput.focus();
+            }
+        });
+    }
+    
+    // Add method to track user scrolling
+    setupScrollTracking() {
+        this.chatMessages.addEventListener('scroll', () => {
+            // Calculate if we're near the bottom (within 100px)
+            const isNearBottom = this.chatMessages.scrollHeight - this.chatMessages.scrollTop - 
+                                this.chatMessages.clientHeight < 100;
+            
+            // Only auto-scroll if user is near the bottom
+            this.shouldAutoScroll = isNearBottom;
+        });
+    }
+    
+    // Ensure chat always scrolls to bottom for new messages
+    scrollToBottom() {
+        if (this.shouldAutoScroll) {
+            this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
+        }
+    }
+    
+    openChat() {
+        if (this.isOpen) return;
+        
+        this.isOpen = true;
+        this.isCollapsed = false;
+        this.chatSidebar.classList.add('open');
+        this.chatSidebar.classList.remove('collapsed');
+        this.chatOverlay.classList.remove('hidden');
+        
+        // When opening chat, add an event capturing layer to prevent events from bubbling to carousel
+        document.body.classList.add('chat-open');
+        
+        // Show the welcome message when opening chat without an image
+        if (this.firstOpen) {
+            this.chatMessages.innerHTML = '';
+            this.messageHistory = [];
+            this.firstOpen = false;
+            
+            // Add welcome message
+            this.addMessage(this.welcomeMessage, 'assistant');
+        }
+        
+        // Reset auto-scroll when opening chat
+        this.shouldAutoScroll = true;
+    }
+    
+    // New method to open chat with an image and description
+    openChatWithImage(imageData) {
+        // First ensure chat is open
+        if (!this.isOpen) {
+            this.isOpen = true;
+            this.chatSidebar.classList.add('open');
+            this.chatSidebar.classList.remove('collapsed');
+            this.chatOverlay.classList.remove('hidden');
+        }
+        
+        // Clear existing messages if this is first opening
+        if (this.firstOpen) {
+            this.chatMessages.innerHTML = '';
+            this.messageHistory = [];
+            this.firstOpen = false;
+        }
+        
+        // Create image preview element (as user-generated content)
+        this.addImageFromUser(imageData);
+        
+        // Add a placeholder image description
+        const randomDescription = this.getRandomImageDescription();
+        this.addMessage(randomDescription, 'assistant');
+        
+        // Reset auto-scroll when opening chat with an image
+        this.shouldAutoScroll = true;
+    }
+    
+    // Helper to get a random image description placeholder
+    getRandomImageDescription() {
+        const index = Math.floor(Math.random() * this.imagePlaceholderDescriptions.length);
+        return this.imagePlaceholderDescriptions[index];
+    }
+    
+    // New method to add an image as if from the user
+    addImageFromUser(imageData) {
+        // Create a message-like container for the image
+        const imageContainer = document.createElement('div');
+        imageContainer.className = 'message user-message image-preview-container';
+        
+        // Create the image element
+        const imageElement = document.createElement('img');
+        imageElement.src = imageData;
+        imageElement.className = 'chat-image-preview';
+        imageElement.alt = 'Your image';
+        
+        // Add styling directly to ensure proper display
+        imageElement.style.maxWidth = '100%';
+        imageElement.style.borderRadius = '8px';
+        imageElement.style.marginTop = '8px';
+        
+        // Add the image to the container
+        imageContainer.appendChild(imageElement);
+        
+        // Add to chat
+        this.chatMessages.appendChild(imageContainer);
+        
+        // Always scroll to bottom when adding an image
+        this.scrollToBottom();
+        
+        // Store that an image was shown
+        this.currentImage = imageData;
+    }
+    
+    // Keep the original addImagePreview for assistant-side images if needed
+    addImagePreview(imageData) {
+        // Create a message-like container for the image
+        const imageContainer = document.createElement('div');
+        imageContainer.className = 'message assistant-message image-preview-container';
+        
+        // Create the image element
+        const imageElement = document.createElement('img');
+        imageElement.src = imageData;
+        imageElement.className = 'chat-image-preview';
+        imageElement.alt = 'Image preview';
+        
+        // Add styling directly to ensure proper display
+        imageElement.style.maxWidth = '100%';
+        imageElement.style.borderRadius = '8px';
+        imageElement.style.marginTop = '8px';
+        
+        // Add the image to the container
+        imageContainer.appendChild(imageElement);
+        
+        // Add to chat
+        this.chatMessages.appendChild(imageContainer);
+        
+        // Always scroll to bottom when adding an image
+        this.scrollToBottom();
+        
+        // Store that an image was shown
+        this.currentImage = imageData;
+    }
+    
+    closeChat() {
+        if (!this.isOpen) return;
+        
+        this.isOpen = false;
+        this.isCollapsed = false;
+        this.chatSidebar.classList.remove('open');
+        this.chatSidebar.classList.remove('collapsed');
+        this.chatOverlay.classList.add('hidden');
+        
+        // When closing chat, remove the event capturing class
+        document.body.classList.remove('chat-open');
+        
+        // Stop recording if active
+        if (this.isRecording) {
+            this.stopRecording();
+        }
+    }
+    
+    // Note: Collapse and expand functionality can be removed or kept for minimizing the chat
+    // Collapsing now scales down and reduces opacity for a minimized look
+    collapseChat() {
+        if (!this.isOpen || this.isCollapsed) return;
+        
+        this.isCollapsed = true;
+        this.chatSidebar.classList.add('collapsed');
+    }
+    
+    expandChat() {
+        if (!this.isOpen || !this.isCollapsed) return;
+        
+        this.isCollapsed = false;
+        this.chatSidebar.classList.remove('collapsed');
+        
+        // Focus the input when expanded
+        setTimeout(() => {
+            this.chatInput.focus();
+        }, 300); // Wait for animation to complete
+    }
+    
+    toggleCollapse() {
+        if (this.isCollapsed) {
+            this.expandChat();
+        } else {
+            this.collapseChat();
+        }
+    }
+    
+    addMessage(text, sender) {
+        // Add to message history
+        this.messageHistory.push({ text, sender, timestamp: new Date() });
+        
+        // Create message element
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${sender}-message`;
+        messageDiv.textContent = text;
+        
+        // Add to chat
+        this.chatMessages.appendChild(messageDiv);
+        
+        // Scroll to bottom if auto-scroll is enabled
+        this.scrollToBottom();
+        
+        // If it's an assistant message, also speak it
+        if (sender === 'assistant' && text) {
+            console.log("Speaking assistant message: ", text.substring(0, 50));
+            // Stop any previous speech first
+            this.ttsService.stop();
+            // Use a short timeout to ensure the UI updates before speaking starts
+            setTimeout(() => {
+                this.ttsService.speak(text, true); // Use immediate=true to prioritize chat TTS
+            }, 100);
+        }
+    }
+    
+    sendMessage() {
+        const text = this.chatInput.value.trim();
+        if (!text) return;
+        
+        // Add user message to chat
+        this.addMessage(text, 'user');
+        
+        // Clear input
+        this.chatInput.value = '';
+        
+        // Process the message and get a response
+        this.processMessage(text);
+    }
+    
+    async processMessage(text) {
+        try {
+            // Show a "thinking" state
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'message assistant-message';
+            loadingDiv.textContent = '...';
+            this.chatMessages.appendChild(loadingDiv);
+            this.scrollToBottom(); // Always scroll to see the thinking indicator
+            
+            // Prepare form data for the API request
+            const formData = new FormData();
+            formData.append('message', text);
+            
+            // Include depth info lines if available
+            if (this.depthInfoLines) {
+                formData.append('depth_info_lines', this.depthInfoLines);
+            }
+            
+            // If an image is present, include it
+            if (this.processedImage) {
+                formData.append('image_b64', this.processedImage);
+            } else if (this.currentImage) {
+                if (this.currentImage.startsWith('data:image')) {
+                    const base64Data = this.currentImage.split(',')[1];
+                    formData.append('image_b64', base64Data);
+                } else {
+                    formData.append('image_b64', this.currentImage);
+                }
+            }
+            
+            // Remove loading indicator regardless of result
+            const removeLoading = () => {
+                if (this.chatMessages.contains(loadingDiv)) {
+                    this.chatMessages.removeChild(loadingDiv);
+                }
+            };
+            
+            try {
+                // Announce processing
+                this.ttsService.speak("Processing your request...", false);
+                
+                // Send the request to the backend
+                const response = await fetch(this.config.CHAT_URL, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                // Remove loading indicator
+                removeLoading();
+                
+                // Stop the "processing" announcement
+                this.ttsService.stop();
+                
+                // Check if response is OK
+                if (!response.ok) {
+                    throw new Error(`HTTP error ${response.status}`);
+                }
+                
+                // Parse the response
+                const data = await response.json();
+                
+                // Check for errors
+                if (data.error) {
+                    this.addMessage("Sorry, there was an error: " + data.error, 'assistant');
+                } else {
+                    // Add assistant's response
+                    this.addMessage(data.response, 'assistant');
+                }
+                
+            } catch (error) {
+                // Remove loading indicator
+                removeLoading();
+                
+                // Log error
+                console.error('Error sending message:', error);
+                
+                // Show error message
+                this.addMessage("I'm sorry, I'm having trouble connecting to my intelligence. Please try again later.", 'assistant');
+            }
+            
+        } catch (error) {
+            console.error('Error processing message:', error);
+            this.addMessage("I'm sorry, I couldn't process your message. Please try again.", 'assistant');
+        }
+    }
+    
+    setupSpeechRecognition() {
+        // Check if browser supports speech recognition
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            // Create speech recognition instance
+            this.recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+            
+            // Configure
+            this.recognition.continuous = false;
+            this.recognition.interimResults = false;
+            this.recognition.lang = 'en-US';
+            
+            // Handle results
+            this.recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                this.chatInput.value = transcript;
+                this.stopRecording();
+                
+                // Auto-send after voice input
+                this.sendMessage();
+            };
+            
+            // Handle errors
+            this.recognition.onerror = (event) => {
+                console.error('Speech recognition error', event.error);
+                this.stopRecording();
+                
+                // Notify user of error
+                if (event.error === 'not-allowed') {
+                    this.addMessage("I need microphone permission to use voice input. Please allow access.", 'assistant');
+                } else {
+                    this.addMessage("There was a problem with voice recognition. Please try again or type your message.", 'assistant');
+                }
+            };
+            
+            // Handle end
+            this.recognition.onend = () => {
+                this.stopRecording();
+            };
+        } else {
+            console.warn('Speech recognition not supported in this browser');
+            this.micButton.disabled = true;
+            this.micButton.title = "Voice input not supported in this browser";
+        }
+    }
+    
+    toggleVoiceInput() {
+        if (this.isRecording) {
+            this.stopRecording();
+        } else {
+            this.startRecording();
+        }
+    }
+    
+    startRecording() {
+        if (!this.recognition) return;
+        
+        try {
+            // First, ensure TTS is completely stopped
+            this.ttsService.stop();
+            
+            // Inform TTS service that recording is starting
+            this.ttsService.setRecordingState(true);
+            
+            // Add a short delay to ensure TTS has fully stopped before recording starts
+            setTimeout(() => {
+                try {
+                    // Start recording after the delay
+                    this.recognition.start();
+                    this.isRecording = true;
+                    this.micButton.classList.add('recording');
+                    
+                    // Add visual feedback
+                    this.chatInput.placeholder = "Listening...";
+                    
+                    // Update the mic emoji to show recording state
+                    const micEmoji = this.micButton.querySelector('.mic-emoji');
+                    if (micEmoji) {
+                        micEmoji.textContent = '📻'; // Change to a recording-like emoji
+                    }
+                    
+                    // Add a visual cue message instead of speaking it
+                    this.addMessage("I'm listening...", 'assistant');
+                } catch (startError) {
+                    console.error('Error starting speech recognition after TTS stop:', startError);
+                    this.ttsService.setRecordingState(false); // Reset recording state
+                }
+            }, 200); // 200ms delay for TTS to fully stop
+            
+        } catch (error) {
+            console.error('Error preparing for speech recognition:', error);
+            this.ttsService.setRecordingState(false); // Reset recording state
+        }
+    }
+    
+    stopRecording() {
+        if (!this.recognition || !this.isRecording) return;
+        
+        try {
+            this.recognition.stop();
+        } catch (error) {
+            // Ignore errors when stopping
+        }
+        
+        this.isRecording = false;
+        this.micButton.classList.remove('recording');
+        this.chatInput.placeholder = "Type your message...";
+        
+        // Reset the mic emoji
+        const micEmoji = this.micButton.querySelector('.mic-emoji');
+        if (micEmoji) {
+            micEmoji.textContent = '🎤'; // Reset to microphone emoji
+        }
+        
+        // Inform TTS service that recording has stopped
+        this.ttsService.setRecordingState(false);
+    }
+    
+    // Method to set an image for the current chat context
+    setImage(imageData) {
+        this.currentImage = imageData;
+    }
+    
+    // Method to set processed image for the current chat context
+    setProcessedImage(processedImageData) {
+        this.processedImage = processedImageData;
+    }
+    
+    // Method to set depth map for the current chat context
+    setDepthMap(depthMapData) {
+        this.depthMap = depthMapData;
+    }
+    
+    // Method to set depth info lines for the current chat context
+    setDepthInfoLines(depthInfoLines) {
+        this.depthInfoLines = depthInfoLines;
+    }
+    
+    // New method to open chat with image and description
+    openChatWithImageAndDescription(imageData, processedImage, description) {
+        // First ensure chat is open
+        if (!this.isOpen) {
+            this.isOpen = true;
+            this.chatSidebar.classList.add('open');
+            this.chatSidebar.classList.remove('collapsed');
+            this.chatOverlay.classList.remove('hidden');
+        }
+        
+        // Clear existing messages if this is first opening
+        if (this.firstOpen) {
+            this.chatMessages.innerHTML = '';
+            this.messageHistory = [];
+            this.firstOpen = false;
+        }
+        
+        // Create image preview element (as user-generated content)
+        this.addImageFromUser(imageData);
+        
+        // Add the actual image description (not a random one)
+        if (description) {
+            // Use a small delay to ensure UI updates before speaking
+            setTimeout(() => {
+                this.addMessage(description, 'assistant');
+            }, 200);
+        } else {
+            // Fallback to random description if none provided
+            const randomDescription = this.getRandomImageDescription();
+            this.addMessage(randomDescription, 'assistant');
+        }
+        
+        // Reset auto-scroll when opening chat with an image
+        this.shouldAutoScroll = true;
+    }
+    
+    // Enhanced method to open chat with all image analysis data
+    openChatWithImageAndAnalysisData(imageData, processedImage, depthMap, description, depthInfoLines) {
+        // Ensure chat is open
+        if (!this.isOpen) {
+            this.isOpen = true;
+            this.chatSidebar.classList.add('open');
+            this.chatSidebar.classList.remove('collapsed');
+            this.chatOverlay.classList.remove('hidden');
+        }
+        
+        // Clear existing messages if this is first opening
+        if (this.firstOpen) {
+            this.chatMessages.innerHTML = '';
+            this.messageHistory = [];
+            this.firstOpen = false;
+        }
+        
+        // Create image preview element (as user-generated content)
+        this.addImageFromUser(imageData);
+        
+        // Show processed image with bounding boxes if available
+        if (processedImage) {
+            const processedImageDataUrl = 'data:image/jpeg;base64,' + processedImage;
+            this.addImageFromAssistant(processedImageDataUrl, "Objects detected in your image");
+        }
+        
+        // Show depth map if available
+        if (depthMap) {
+            const depthMapDataUrl = 'data:image/jpeg;base64,' + depthMap;
+            this.addImageFromAssistant(depthMapDataUrl, "Depth map of your image");
+        }
+        
+        // Add description if available
+        if (description) {
+            // Use a short delay to ensure UI updates before adding description
+            setTimeout(() => {
+                this.addMessage(description, 'assistant');
+            }, 200);
+            
+            // Store depth info lines for later use in chat
+            this.depthInfoLines = depthInfoLines;
+        }
+        
+        // Reset auto-scroll
+        this.shouldAutoScroll = true;
+    }
+    
+    // Method to add an image from the user
+    addImageFromUser(imageData) {
+        // Create a message-like container for the image
+        const imageContainer = document.createElement('div');
+        imageContainer.className = 'message user-message image-preview-container';
+        
+        // Create the image element
+        const imageElement = document.createElement('img');
+        imageElement.src = imageData;
+        imageElement.className = 'chat-image-preview';
+        imageElement.alt = 'Your image';
+        
+        // Add styling directly
+        imageElement.style.maxWidth = '100%';
+        imageElement.style.borderRadius = '8px';
+        imageElement.style.marginTop = '8px';
+        
+        // Add the image to the container
+        imageContainer.appendChild(imageElement);
+        
+        // Add to chat
+        this.chatMessages.appendChild(imageContainer);
+        
+        // Scroll to bottom
+        this.scrollToBottom();
+        
+        // Store image data
+        this.currentImage = imageData;
+    }
+    
+    // Method to add an image from the assistant
+    addImageFromAssistant(imageData, caption) {
+        // Create a message-like container for the image
+        const imageContainer = document.createElement('div');
+        imageContainer.className = 'message assistant-message image-preview-container';
+        
+        // Add caption if provided
+        if (caption) {
+            const captionElement = document.createElement('p');
+            captionElement.textContent = caption;
+            captionElement.style.marginBottom = '8px';
+            captionElement.style.fontWeight = '500';
+            imageContainer.appendChild(captionElement);
+        }
+        
+        // Create the image element
+        const imageElement = document.createElement('img');
+        imageElement.src = imageData;
+        imageElement.className = 'chat-image-preview';
+        imageElement.alt = caption || 'Image analysis result';
+        
+        // Add styling
+        imageElement.style.maxWidth = '100%';
+        imageElement.style.borderRadius = '8px';
+        
+        // Add the image to the container
+        imageContainer.appendChild(imageElement);
+        
+        // Add to chat
+        this.chatMessages.appendChild(imageContainer);
+        
+        // Scroll to bottom
+        this.scrollToBottom();
+    }
+}
+
+// Initialize chat service globally
+window.chatService = new ChatService();
+
+</script>
+    <script>
+/* From carousel.js */
+/**
+ * Nethra Card Carousel - Accessibility Enhanced with TTS
+ */
+class CardCarousel {
+    constructor() {
+        this.cards = document.querySelectorAll('.card');
+        this.carousel = document.querySelector('.carousel-wrapper');
+        this.glassContainer = document.querySelector('.glass-container'); // Add reference to glass container
+        this.prevBtn = document.getElementById('prevBtn');
+        this.nextBtn = document.getElementById('nextBtn');
+        this.currentIndex = 1; // Camera is default (index 1)
+        
+        // Touch and mouse tracking variables
+        this.touchStartX = 0;
+        this.touchEndX = 0;
+        this.touchStartY = 0; // Added for vertical swipe detection
+        this.touchEndY = 0;   // Added for vertical swipe detection
+        this.touchStartTime = 0;
+        this.mouseDown = false;
+        this.mouseStartX = 0;
+        this.mouseEndX = 0;
+        this.mouseStartY = 0; // Added for vertical swipe detection
+        this.mouseEndY = 0;   // Added for vertical swipe detection
+        this.mouseStartTime = 0;
+        
+        // Swipe sensitivity - lower threshold for easier detection
+        this.swipeThreshold = 30; // More sensitive than before (was 80)
+        
+        // Prevent multiple rapid navigations
+        this.lastNavigationTime = 0;
+        this.navigationCooldown = 250; // ms between allowed navigations
+        
+        // Check if we're in portrait mode
+        this.isPortraitMode = this.checkPortraitMode();
+        
+        // Listen for orientation changes
+        window.addEventListener('resize', () => {
+            const wasPortrait = this.isPortraitMode;
+            this.isPortraitMode = this.checkPortraitMode();
+            
+            // If orientation type changed, adjust the container
+            if (wasPortrait !== this.isPortraitMode) {
+                this.adjustContainerForOrientation();
+            }
+            
+            // Update cards when orientation changes
+            this.updateCards();
+        });
+        
+        // Add scroll indicator reference
+        this.scrollIndicator = document.querySelector('.scroll-indicator');
+        this.indicatorDots = document.querySelectorAll('.indicator-dot');
+        
+        // Define minimum opacity for the furthest cards
+        this.minOpacity = 0.3; // Cards will never be more transparent than this
+        
+        // Add TTS reference
+        this.ttsService = window.ttsService;
+        
+        // Track if welcome message has been played
+        this.welcomeMessagePlayed = false;
+        
+        // Add function to update container border highlight
+        this.updateContainerHighlight();
+        
+        this.init();
+    }
+    
+    checkPortraitMode() {
+        // Check if device is in portrait orientation based on aspect ratio or width
+        return window.matchMedia('(max-aspect-ratio: 1/1), (max-width: 768px)').matches;
+    }
+    
+    init() {
+        // Initialize the carousel
+        this.adjustContainerForOrientation();
+        this.updateCards();
+        this.setupAccessibility();
+        
+        // Setup event listeners
+        this.setupSwipeEvents();
+        this.setupMouseSwipeEvents(); // New method for mouse-based swiping
+        this.setupNavButtonEvents();
+        this.setupCardClickEvents();
+        this.setupKeyboardEvents();
+        this.registerInteractionEvents(); // Add speech interruption for all user interactions
+        
+        // Update the scroll indicator
+        this.updateScrollIndicator();
+        
+        // Play welcome message after a short delay to ensure page is loaded
+        setTimeout(() => {
+            this.playWelcomeMessage();
+        }, 800);
+
+        // Get reference to the image handler
+        this.imageHandler = window.imageHandler;
+    }
+    
+    playWelcomeMessage() {
+        const welcomeMessage = "Welcome to Nethra, your AI-powered vision assistant. Swipe to explore features. In the middle of your screen, you'll find Camera, Gallery, Chat, and Help options. Select a feature by tapping once, then tap again to activate it.";
+        
+        // Play welcome message with TTS
+        this.ttsService.speak(welcomeMessage, true).then(() => {
+            this.welcomeMessagePlayed = true;
+            // Announce the current card after welcome message completes
+            this.announceCurrentCard();
+        });
+    }
+    
+    // New method for playing the help message
+    playHelpMessage() {
+        // Use the same content as the welcome message for consistency
+        const helpMessage = "Welcome to Nethra, your AI-powered vision assistant. Swipe to explore features. In the middle of your screen, you'll find Camera, Gallery, Chat, and Help options. Select a feature by tapping once, then tap again to activate it. Camera lets you take photos to analyze. Gallery allows you to select existing images. Chat provides conversation with Nethra about your images.";
+        
+        // Play help message with TTS (use immediate=true to interrupt any ongoing speech)
+        this.ttsService.speak(helpMessage, true);
+    }
+    
+    announceCurrentCard() {
+        if (!this.welcomeMessagePlayed) return; // Don't announce until welcome message is done
+        
+        const card = this.cards[this.currentIndex];
+        const cardName = card.querySelector('h3').textContent;
+        
+        // Provide specific instructions based on the card type
+        let message;
+        switch(cardName) {
+            case "Camera":
+                message = `${cardName} selected. Tap again to capture a photo.`;
+                break;
+            case "Gallery":
+                message = `${cardName} selected. Tap again to browse your images.`;
+                break;
+            case "Chat":
+                message = `${cardName} selected. Tap again to chat with Nethra assistant.`;
+                break;
+            case "Help":
+                message = `${cardName} selected. Tap again to view usage instructions.`;
+                break;
+            default:
+                message = `${cardName} selected. Tap again to activate.`;
+        }
+        
+        this.ttsService.speak(message);
+    }
+    
+    setupAccessibility() {
+        // Add ARIA attributes to improve screen reader experience
+        const carouselWrapper = document.querySelector('.carousel-wrapper');
+        carouselWrapper.setAttribute('role', 'tablist');
+        carouselWrapper.setAttribute('aria-label', 'Feature selection carousel');
+        
+        this.cards.forEach((card, index) => {
+            card.setAttribute('role', 'tab');
+            card.setAttribute('aria-selected', index === this.currentIndex ? 'true' : 'false');
+            card.setAttribute('tabindex', index === this.currentIndex ? '0' : '-1');
+            card.setAttribute('aria-label', card.querySelector('h3').textContent + ' feature');
+            
+            // Add invisible text for screen readers that explains how to navigate
+            if (index === this.currentIndex) {
+                const srHelper = document.createElement('span');
+                srHelper.className = 'sr-only';
+                srHelper.style.position = 'absolute';
+                srHelper.style.width = '1px';
+                srHelper.style.height = '1px';
+                srHelper.style.overflow = 'hidden';
+                srHelper.textContent = 'Swipe left or right or tap left or right side of the screen to navigate between features';
+                card.appendChild(srHelper);
+            }
+        });
+        
+        // Add screen reader instructions to navigation areas
+        this.prevBtn.setAttribute('aria-label', 'Previous feature');
+        this.nextBtn.setAttribute('aria-label', 'Next feature');
+    }
+    
+    updateCards() {
+        // Update visual state of all cards
+        this.cards.forEach((card, index) => {
+            if (index === this.currentIndex) {
+                card.classList.add('active');
+                card.setAttribute('aria-selected', 'true');
+                card.setAttribute('tabindex', '0');
+                card.style.opacity = 1; // Active card is fully visible
+                
+                // Apply the correct transform based on orientation
+                if (!this.isPortraitMode) {
+                    // Desktop mode - move up and scale
+                    card.style.transform = 'translateY(-20px) scale(1.05)';
+                    // Set the enhanced background for active card
+                    card.style.background = 'rgba(255, 255, 255, 0.55)';
+                    // Enhanced border and glow
+                    card.style.border = '3px solid rgba(255, 255, 255, 0.9)';
+                    card.style.boxShadow = '0 15px 35px rgba(0, 0, 0, 0.15), 0 0 25px rgba(255, 255, 255, 0.6)';
+                } else {
+                    // Portrait mode - only scale
+                    card.style.transform = 'scale(1)';
+                    // Set the enhanced background for active card
+                    card.style.background = 'rgba(255, 255, 255, 0.55)';
+                    // Enhanced border and glow
+                    card.style.border = '3px solid rgba(255, 255, 255, 0.9)';
+                    card.style.boxShadow = '0 0 25px rgba(255, 255, 255, 0.6)';
+                }
+            } else {
+                card.classList.remove('active');
+                card.setAttribute('aria-selected', 'false');
+                card.setAttribute('tabindex', '-1');
+                
+                // Reset background for inactive cards
+                card.style.background = 'rgba(255, 255, 255, 0.2)';
+                // Reset border for inactive cards
+                card.style.border = '2px solid rgba(255, 255, 255, 0.3)';
+                // Reset box shadow for inactive cards
+                card.style.boxShadow = '0 8px 32px rgba(0, 0, 0, 0.1)';
+                
+                // Reset transform based on orientation
+                if (!this.isPortraitMode) {
+                    card.style.transform = ''; // Reset to default in desktop
+                } else {
+                    card.style.transform = 'scale(0.85)'; // Scale down in portrait
+                }
+                
+                // Calculate opacity based on distance from active card
+                const distance = Math.abs(index - this.currentIndex);
+                // Maximum number of steps from current card to the edge (either first or last card)
+                const maxDistance = Math.max(this.currentIndex, this.cards.length - 1 - this.currentIndex);
+                
+                // Ensure we don't divide by zero if currentIndex is at the edge
+                if (maxDistance === 0) {
+                    card.style.opacity = this.minOpacity;
+                } else {
+                    // Calculate opacity on a scale from minOpacity to 0.9
+                    // The further away, the more transparent
+                    const opacityValue = 0.9 - (0.9 - this.minOpacity) * (distance / maxDistance);
+                    card.style.opacity = opacityValue.toFixed(2);
+                    
+                    // Also adjust the z-index for proper layering
+                    // Cards closer to active should appear in front of those further away
+                    card.style.zIndex = this.cards.length - distance;
+                }
+            }
+        });
+        
+        // Update the scroll indicator
+        this.updateScrollIndicator();
+        
+        // Update the container border highlight position based on active card
+        this.updateContainerHighlight();
+        
+        // Only announce for screen readers if welcome message has finished
+        if (this.welcomeMessagePlayed) {
+            // Announce through screen reader
+            this.announceForScreenReader(`${this.getActiveCardName()} selected`);
+            
+            // Also announce using TTS
+            this.announceCurrentCard();
+        }
+    }
+    
+    getActiveCardName() {
+        return this.cards[this.currentIndex].querySelector('h3').textContent;
+    }
+    
+    announceForScreenReader(message) {
+        // Create or update a live region for screen reader announcements
+        let liveRegion = document.getElementById('carousel-live-region');
+        
+        if (!liveRegion) {
+            liveRegion = document.createElement('div');
+            liveRegion.id = 'carousel-live-region';
+            liveRegion.setAttribute('aria-live', 'assertive');
+            liveRegion.setAttribute('aria-atomic', 'true');
+            liveRegion.className = 'sr-only';
+            liveRegion.style.position = 'absolute';
+            liveRegion.style.width = '1px';
+            liveRegion.style.height = '1px';
+            liveRegion.style.overflow = 'hidden';
+            document.body.appendChild(liveRegion);
+        }
+        
+        // Set the message
+        liveRegion.textContent = message;
+    }
+    
+    canNavigate() {
+        // Prevent too rapid navigation which can confuse users
+        const now = new Date().getTime();
+        if (now - this.lastNavigationTime < this.navigationCooldown) {
+            return false;
+        }
+        this.lastNavigationTime = now;
+        return true;
+    }
+    
+    nextCard() {
+        if (!this.canNavigate()) return;
+        
+        // Interrupt any ongoing speech
+        this.ttsService.stop();
+        
+        // Changed to prevent wrapping - only increment if not at the end
+        if (this.currentIndex < this.cards.length - 1) {
+            this.currentIndex = this.currentIndex + 1;
+            this.updateCards();
+            this.triggerHapticFeedback();
+        }
+    }
+    
+    prevCard() {
+        if (!this.canNavigate()) return;
+        
+        // Interrupt any ongoing speech
+        this.ttsService.stop();
+        
+        // Changed to prevent wrapping - only decrement if not at the beginning
+        if (this.currentIndex > 0) {
+            this.currentIndex = this.currentIndex - 1;
+            this.updateCards();
+            this.triggerHapticFeedback();
+        }
+    }
+    
+    setupSwipeEvents() {
+        // Full screen touch event detection with better handling
+        document.addEventListener('touchstart', (e) => {
+            // Ignore if the touch started on a card
+            if (e.target.closest('.glass-card')) {
+                return;
+            }
+            
+            this.touchStartX = e.changedTouches[0].screenX;
+            this.touchStartY = e.changedTouches[0].screenY;
+            this.touchStartTime = new Date().getTime();
+        }, { passive: true });
+        
+        document.addEventListener('touchend', (e) => {
+            this.touchEndX = e.changedTouches[0].screenX;
+            this.touchEndY = e.changedTouches[0].screenY;
+            this.handleSwipe();
+        }, { passive: true });
+    }
+    
+    setupMouseSwipeEvents() {
+        // Add mouse-based swiping for desktop users
+        document.addEventListener('mousedown', (e) => {
+            // Ignore if the click started on a card
+            if (e.target.closest('.glass-card')) {
+                return;
+            }
+            
+            this.mouseDown = true;
+            this.mouseStartX = e.clientX;
+            this.mouseStartY = e.clientY;
+            this.mouseStartTime = new Date().getTime();
+        });
+        
+        document.addEventListener('mousemove', (e) => {
+            if (!this.mouseDown) return;
+            
+            // Optional: visual feedback during mouse drag
+            if (this.isPortraitMode) {
+                const dragDistance = e.clientY - this.mouseStartY;
+                if (Math.abs(dragDistance) > 20) {
+                    document.body.style.cursor = dragDistance < 0 ? 'n-resize' : 's-resize';
+                }
+            } else {
+                const dragDistance = e.clientX - this.mouseStartX;
+                if (Math.abs(dragDistance) > 20) {
+                    document.body.style.cursor = dragDistance < 0 ? 'e-resize' : 'w-resize';
+                }
+            }
+        });
+        
+        document.addEventListener('mouseup', (e) => {
+            if (!this.mouseDown) return;
+            
+            this.mouseDown = false;
+            document.body.style.cursor = 'default';
+            this.mouseEndX = e.clientX;
+            this.mouseEndY = e.clientY;
+            
+            if (this.isPortraitMode) {
+                // Vertical swipe for portrait mode
+                const dragDistance = this.mouseEndY - this.mouseStartY;
+                const dragDuration = new Date().getTime() - this.mouseStartTime;
+                
+                if (dragDuration < 300 && Math.abs(dragDistance) > this.swipeThreshold) {
+                    if (dragDistance < 0) {
+                        this.prevCard(); // Up = previous in vertical layout
+                    } else {
+                        this.nextCard(); // Down = next in vertical layout
+                    }
+                }
+            } else {
+                // Horizontal swipe for landscape mode
+                const dragDistance = this.mouseEndX - this.mouseStartX;
+                const dragDuration = new Date().getTime() - this.mouseStartTime;
+                
+                if (dragDuration < 300 && Math.abs(dragDistance) > this.swipeThreshold) {
+                    if (dragDistance < 0) {
+                        this.nextCard(); // Left = next
+                    } else {
+                        this.prevCard(); // Right = previous
+                    }
+                }
+            }
+        });
+        
+        document.addEventListener('mouseleave', () => {
+            this.mouseDown = false;
+            document.body.style.cursor = 'default';
+        });
+    }
+    
+    handleSwipe() {
+        const touchDuration = new Date().getTime() - this.touchStartTime;
+        
+        if (this.isPortraitMode) {
+            // Vertical swipe for portrait mode
+            const swipeDistance = this.touchEndY - this.touchStartY;
+            
+            if (touchDuration < 500 && Math.abs(swipeDistance) > this.swipeThreshold) {
+                if (swipeDistance < 0) {
+                    // Swipe up - previous card
+                    this.prevCard();
+                } else {
+                    // Swipe down - next card
+                    this.nextCard();
+                }
+            }
+        } else {
+            // Horizontal swipe for landscape mode
+            const swipeDistance = this.touchEndX - this.touchStartX;
+            
+            if (touchDuration < 500 && Math.abs(swipeDistance) > this.swipeThreshold) {
+                if (swipeDistance < 0) {
+                    // Swipe left - next card
+                    this.nextCard();
+                } else {
+                    // Swipe right - previous card
+                    this.prevCard();
+                }
+            }
+        }
+    }
+    
+    setupNavButtonEvents() {
+        // Make navigation areas more responsive, but ignore clicks that started on cards
+        this.prevBtn.addEventListener('touchstart', (e) => {
+            // Check if the touch started on a card
+            if (e.target.closest('.glass-card')) {
+                return; // Don't handle navigation if touch started on a card
+            }
+            e.preventDefault();
+            this.prevCard();
+        });
+        
+        this.nextBtn.addEventListener('touchstart', (e) => {
+            // Check if the touch started on a card
+            if (e.target.closest('.glass-card')) {
+                return; // Don't handle navigation if touch started on a card
+            }
+            e.preventDefault();
+            this.nextCard();
+        });
+        
+        // Also handle mouse clicks more reliably
+        this.prevBtn.addEventListener('click', (e) => {
+            // Check if the click originated on a card
+            if (e.target.closest('.glass-card')) {
+                return; // Don't handle navigation if click was on a card
+            }
+            e.preventDefault();
+            this.prevCard();
+        });
+        
+        this.nextBtn.addEventListener('click', (e) => {
+            // Check if the click originated on a card
+            if (e.target.closest('.glass-card')) {
+                return; // Don't handle navigation if click was on a card
+            }
+            e.preventDefault();
+            this.nextCard();
+        });
+    }
+    
+    setupCardClickEvents() {
+        // Track click counts for double-click detection
+        let lastClickTime = 0;
+        const doubleClickDelay = 300; // ms
+        
+        // Add click handler for each card
+        this.cards.forEach(card => {
+            card.addEventListener('click', (e) => {
+                // Always stop propagation to prevent nav area handling
+                e.stopPropagation();
+                
+                // Interrupt any ongoing speech
+                this.ttsService.stop();
+                
+                const clickedIndex = parseInt(card.dataset.index);
+                const now = Date.now();
+                
+                // Check if this is a double click
+                if (now - lastClickTime < doubleClickDelay && clickedIndex === this.currentIndex) {
+                    // Handle as double click
+                    lastClickTime = 0; // Reset timer
+                } else {
+                    // Handle as single click
+                    lastClickTime = now;
+                    
+                    if (clickedIndex !== this.currentIndex) {
+                        this.currentIndex = clickedIndex;
+                        this.updateCards();
+                        this.triggerHapticFeedback();
+                    } else {
+                        // Handle card activation/selection
+                        const cardName = card.querySelector('h3').textContent;
+                        console.log(`Selected card: ${cardName}`);
+                        this.announceForScreenReader(`${cardName} activated`);
+                        this.animateCardSelection(card);
+                    }
+                }
+            });
+            
+            // Add these to ensure card events don't bubble to nav areas
+            card.addEventListener('touchstart', e => e.stopPropagation());
+            card.addEventListener('touchend', e => e.stopPropagation());
+            card.addEventListener('mousedown', e => e.stopPropagation());
+            card.addEventListener('mouseup', e => e.stopPropagation());
+        });
+    }
+    
+    setupKeyboardEvents() {
+        // Add keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            // Skip keyboard navigation when chat is open
+            if (document.body.classList.contains('chat-open')) {
+                return;
+            }
+            
+            // Skip keyboard navigation when an input or textarea is focused
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+                return;
+            }
+            
+            if (this.isPortraitMode) {
+                // Vertical navigation for portrait mode
+                if (e.key === 'ArrowDown' && this.currentIndex < this.cards.length - 1) {
+                    this.nextCard();
+                } else if (e.key === 'ArrowUp' && this.currentIndex > 0) {
+                    this.prevCard();
+                } else if (e.key === 'Enter' || e.key === ' ') {
+                    // Activate current card
+                    const activeCard = this.cards[this.currentIndex];
+                    this.animateCardSelection(activeCard);
+                }
+            } else {
+                // Horizontal navigation for landscape mode
+                if (e.key === 'ArrowRight' && this.currentIndex < this.cards.length - 1) {
+                    this.nextCard();
+                } else if (e.key === 'ArrowLeft' && this.currentIndex > 0) {
+                    this.prevCard();
+                } else if (e.key === 'Enter' || e.key === ' ') {
+                    // Activate current card
+                    const activeCard = this.cards[this.currentIndex];
+                    this.animateCardSelection(activeCard);
+                }
+            }
+        });
+    }
+    
+    animateCardSelection(card) {
+        // Then add pulse animation for additional feedback
+        card.classList.add('pulse');
+        
+        // Temporarily enhance the background even more during pulse
+        const currentBg = card.style.background;
+        setTimeout(() => {
+            card.style.background = 'rgba(255, 255, 255, 0.65)';
+        }, 100);
+        
+        setTimeout(() => {
+            card.classList.remove('pulse');
+            // Restore the original active background
+            card.style.background = 'rgba(255, 255, 255, 0.55)';
+        }, 700);
+        
+        // Get the card name
+        const cardName = card.querySelector('h3').textContent;
+        
+        // Stop any ongoing speech
+        this.ttsService.stop();
+        
+        // Handle specific card actions
+        switch(cardName) {
+            case "Gallery":
+                // Trigger the gallery selection
+                this.imageHandler.openGallery();
+                break;
+                
+            case "Camera":
+                // Trigger the camera
+                this.imageHandler.openCamera();
+                break;
+                
+            case "Chat":
+                // First announce the action
+                this.ttsService.speak(`Opening ${cardName}`, true);
+                
+                // Then open the chat sidebar
+                window.chatService.openChat();
+                break;
+                
+            case "Help":
+                // Instead of just announcing "Opening Help", play the help message
+                this.playHelpMessage();
+                break;
+                
+            default:
+                this.ttsService.speak(`Opening ${cardName}`, true);
+        }
+    }
+    
+    triggerHapticFeedback() {
+        // Stronger haptic feedback for better tactile response
+        if (navigator.vibrate) {
+            navigator.vibrate([40, 30, 40]); // Pattern for more noticeable feedback
+        }
+    }
+    
+    // New method to update scroll indicator
+    updateScrollIndicator() {
+        if (!this.indicatorDots || !this.indicatorDots.length) return;
+        
+        this.indicatorDots.forEach((dot, index) => {
+            if (index === this.currentIndex) {
+                dot.classList.add('active');
+                dot.style.backgroundColor = 'white';
+            } else {
+                dot.classList.remove('active');
+                dot.style.backgroundColor = 'rgba(160, 160, 160, 0.6)';
+            }
+        });
+    }
+
+    // New method to adjust container based on orientation
+    adjustContainerForOrientation() {
+        const container = document.querySelector('.carousel-container');
+        const glassContainer = document.querySelector('.glass-container');
+        
+        if (!this.isPortraitMode) {
+            // Desktop/landscape mode
+            // Ensure container has enough space for transformed cards
+            container.style.minHeight = '280px';
+            container.style.overflow = 'visible';
+            container.style.paddingTop = '30px';
+            
+            // Adjust glass container for landscape
+            if (glassContainer) {
+                glassContainer.style.minWidth = '750px';
+            }
+            
+            // Reset any portrait-specific styles
+            this.cards.forEach(card => {
+                if (card.classList.contains('active')) {
+                    // Restore desktop transform for active cards
+                    card.style.transform = 'translateY(-20px) scale(1.05)';
+                } else {
+                    card.style.transform = '';
+                }
+            });
+        } else {
+            // Portrait mode - reset specific desktop styles
+            
+            // Adjust glass container for portrait
+            if (glassContainer) {
+                glassContainer.style.minWidth = 'auto';
+                glassContainer.style.maxWidth = '80%';
+            }
+            
+            this.cards.forEach(card => {
+                if (card.classList.contains('active')) {
+                    card.style.transform = 'scale(1)';
+                } else {
+                    card.style.transform = 'scale(0.85)';
+                }
+            });
+        }
+        
+        // Update the container highlight based on current card
+        this.updateContainerHighlight();
+    }
+
+    // New method to update container border highlight
+    updateContainerHighlight() {
+        if (!this.glassContainer) return;
+        
+        // Remove all existing highlight classes
+        this.glassContainer.classList.remove(
+            'highlight-card-0',
+            'highlight-card-1',
+            'highlight-card-2',
+            'highlight-card-3'
+        );
+        
+        // Add the appropriate highlight class based on current index
+        this.glassContainer.classList.add(`highlight-card-${this.currentIndex}`);
+    }
+
+    // Add a method to handle touch and mouse events to stop speech
+    registerInteractionEvents() {
+        // Add event listeners to stop speech on any user interaction
+        document.addEventListener('touchstart', () => this.ttsService.stop(), { passive: true });
+        document.addEventListener('mousedown', () => this.ttsService.stop());
+        document.addEventListener('keydown', () => this.ttsService.stop());
+    }
+}
+
+// Initialize when DOM is loaded
+document.addEventListener('DOMContentLoaded', () => {
+    const carousel = new CardCarousel();
+});
+
+</script>
+    <script>
+/* From carousel.js */
+/**
+ * Nethra Card Carousel - Accessibility Enhanced with TTS
+ */
+class CardCarousel {
+    constructor() {
+        this.cards = document.querySelectorAll('.card');
+        this.carousel = document.querySelector('.carousel-wrapper');
+        this.glassContainer = document.querySelector('.glass-container'); // Add reference to glass container
+        this.prevBtn = document.getElementById('prevBtn');
+        this.nextBtn = document.getElementById('nextBtn');
+        this.currentIndex = 1; // Camera is default (index 1)
+        
+        // Touch and mouse tracking variables
+        this.touchStartX = 0;
+        this.touchEndX = 0;
+        this.touchStartY = 0; // Added for vertical swipe detection
+        this.touchEndY = 0;   // Added for vertical swipe detection
+        this.touchStartTime = 0;
+        this.mouseDown = false;
+        this.mouseStartX = 0;
+        this.mouseEndX = 0;
+        this.mouseStartY = 0; // Added for vertical swipe detection
+        this.mouseEndY = 0;   // Added for vertical swipe detection
+        this.mouseStartTime = 0;
+        
+        // Swipe sensitivity - lower threshold for easier detection
+        this.swipeThreshold = 30; // More sensitive than before (was 80)
+        
+        // Prevent multiple rapid navigations
+        this.lastNavigationTime = 0;
+        this.navigationCooldown = 250; // ms between allowed navigations
+        
+        // Check if we're in portrait mode
+        this.isPortraitMode = this.checkPortraitMode();
+        
+        // Listen for orientation changes
+        window.addEventListener('resize', () => {
+            const wasPortrait = this.isPortraitMode;
+            this.isPortraitMode = this.checkPortraitMode();
+            
+            // If orientation type changed, adjust the container
+            if (wasPortrait !== this.isPortraitMode) {
+                this.adjustContainerForOrientation();
+            }
+            
+            // Update cards when orientation changes
+            this.updateCards();
+        });
+        
+        // Add scroll indicator reference
+        this.scrollIndicator = document.querySelector('.scroll-indicator');
+        this.indicatorDots = document.querySelectorAll('.indicator-dot');
+        
+        // Define minimum opacity for the furthest cards
+        this.minOpacity = 0.3; // Cards will never be more transparent than this
+        
+        // Add TTS reference
+        this.ttsService = window.ttsService;
+        
+        // Track if welcome message has been played
+        this.welcomeMessagePlayed = false;
+        
+        // Add function to update container border highlight
+        this.updateContainerHighlight();
+        
+        this.init();
+    }
+    
+    checkPortraitMode() {
+        // Check if device is in portrait orientation based on aspect ratio or width
+        return window.matchMedia('(max-aspect-ratio: 1/1), (max-width: 768px)').matches;
+    }
+    
+    init() {
+        // Initialize the carousel
+        this.adjustContainerForOrientation();
+        this.updateCards();
+        this.setupAccessibility();
+        
+        // Setup event listeners
+        this.setupSwipeEvents();
+        this.setupMouseSwipeEvents(); // New method for mouse-based swiping
+        this.setupNavButtonEvents();
+        this.setupCardClickEvents();
+        this.setupKeyboardEvents();
+        this.registerInteractionEvents(); // Add speech interruption for all user interactions
+        
+        // Update the scroll indicator
+        this.updateScrollIndicator();
+        
+        // Play welcome message after a short delay to ensure page is loaded
+        setTimeout(() => {
+            this.playWelcomeMessage();
+        }, 800);
+
+        // Get reference to the image handler
+        this.imageHandler = window.imageHandler;
+    }
+    
+    playWelcomeMessage() {
+        const welcomeMessage = "Welcome to Nethra, your AI-powered vision assistant. Swipe to explore features. In the middle of your screen, you'll find Camera, Gallery, Chat, and Help options. Select a feature by tapping once, then tap again to activate it.";
+        
+        // Play welcome message with TTS
+        this.ttsService.speak(welcomeMessage, true).then(() => {
+            this.welcomeMessagePlayed = true;
+            // Announce the current card after welcome message completes
+            this.announceCurrentCard();
+        });
+    }
+    
+    // New method for playing the help message
+    playHelpMessage() {
+        // Use the same content as the welcome message for consistency
+        const helpMessage = "Welcome to Nethra, your AI-powered vision assistant. Swipe to explore features. In the middle of your screen, you'll find Camera, Gallery, Chat, and Help options. Select a feature by tapping once, then tap again to activate it. Camera lets you take photos to analyze. Gallery allows you to select existing images. Chat provides conversation with Nethra about your images.";
+        
+        // Play help message with TTS (use immediate=true to interrupt any ongoing speech)
+        this.ttsService.speak(helpMessage, true);
+    }
+    
+    announceCurrentCard() {
+        if (!this.welcomeMessagePlayed) return; // Don't announce until welcome message is done
+        
+        const card = this.cards[this.currentIndex];
+        const cardName = card.querySelector('h3').textContent;
+        
+        // Provide specific instructions based on the card type
+        let message;
+        switch(cardName) {
+            case "Camera":
+                message = `${cardName} selected. Tap again to capture a photo.`;
+                break;
+            case "Gallery":
+                message = `${cardName} selected. Tap again to browse your images.`;
+                break;
+            case "Chat":
+                message = `${cardName} selected. Tap again to chat with Nethra assistant.`;
+                break;
+            case "Help":
+                message = `${cardName} selected. Tap again to view usage instructions.`;
+                break;
+            default:
+                message = `${cardName} selected. Tap again to activate.`;
+        }
+        
+        this.ttsService.speak(message);
+    }
+    
+    setupAccessibility() {
+        // Add ARIA attributes to improve screen reader experience
+        const carouselWrapper = document.querySelector('.carousel-wrapper');
+        carouselWrapper.setAttribute('role', 'tablist');
+        carouselWrapper.setAttribute('aria-label', 'Feature selection carousel');
+        
+        this.cards.forEach((card, index) => {
+            card.setAttribute('role', 'tab');
+            card.setAttribute('aria-selected', index === this.currentIndex ? 'true' : 'false');
+            card.setAttribute('tabindex', index === this.currentIndex ? '0' : '-1');
+            card.setAttribute('aria-label', card.querySelector('h3').textContent + ' feature');
+            
+            // Add invisible text for screen readers that explains how to navigate
+            if (index === this.currentIndex) {
+                const srHelper = document.createElement('span');
+                srHelper.className = 'sr-only';
+                srHelper.style.position = 'absolute';
+                srHelper.style.width = '1px';
+                srHelper.style.height = '1px';
+                srHelper.style.overflow = 'hidden';
+                srHelper.textContent = 'Swipe left or right or tap left or right side of the screen to navigate between features';
+                card.appendChild(srHelper);
+            }
+        });
+        
+        // Add screen reader instructions to navigation areas
+        this.prevBtn.setAttribute('aria-label', 'Previous feature');
+        this.nextBtn.setAttribute('aria-label', 'Next feature');
+    }
+    
+    updateCards() {
+        // Update visual state of all cards
+        this.cards.forEach((card, index) => {
+            if (index === this.currentIndex) {
+                card.classList.add('active');
+                card.setAttribute('aria-selected', 'true');
+                card.setAttribute('tabindex', '0');
+                card.style.opacity = 1; // Active card is fully visible
+                
+                // Apply the correct transform based on orientation
+                if (!this.isPortraitMode) {
+                    // Desktop mode - move up and scale
+                    card.style.transform = 'translateY(-20px) scale(1.05)';
+                    // Set the enhanced background for active card
+                    card.style.background = 'rgba(255, 255, 255, 0.55)';
+                    // Enhanced border and glow
+                    card.style.border = '3px solid rgba(255, 255, 255, 0.9)';
+                    card.style.boxShadow = '0 15px 35px rgba(0, 0, 0, 0.15), 0 0 25px rgba(255, 255, 255, 0.6)';
+                } else {
+                    // Portrait mode - only scale
+                    card.style.transform = 'scale(1)';
+                    // Set the enhanced background for active card
+                    card.style.background = 'rgba(255, 255, 255, 0.55)';
+                    // Enhanced border and glow
+                    card.style.border = '3px solid rgba(255, 255, 255, 0.9)';
+                    card.style.boxShadow = '0 0 25px rgba(255, 255, 255, 0.6)';
+                }
+            } else {
+                card.classList.remove('active');
+                card.setAttribute('aria-selected', 'false');
+                card.setAttribute('tabindex', '-1');
+                
+                // Reset background for inactive cards
+                card.style.background = 'rgba(255, 255, 255, 0.2)';
+                // Reset border for inactive cards
+                card.style.border = '2px solid rgba(255, 255, 255, 0.3)';
+                // Reset box shadow for inactive cards
+                card.style.boxShadow = '0 8px 32px rgba(0, 0, 0, 0.1)';
+                
+                // Reset transform based on orientation
+                if (!this.isPortraitMode) {
+                    card.style.transform = ''; // Reset to default in desktop
+                } else {
+                    card.style.transform = 'scale(0.85)'; // Scale down in portrait
+                }
+                
+                // Calculate opacity based on distance from active card
+                const distance = Math.abs(index - this.currentIndex);
+                // Maximum number of steps from current card to the edge (either first or last card)
+                const maxDistance = Math.max(this.currentIndex, this.cards.length - 1 - this.currentIndex);
+                
+                // Ensure we don't divide by zero if currentIndex is at the edge
+                if (maxDistance === 0) {
+                    card.style.opacity = this.minOpacity;
+                } else {
+                    // Calculate opacity on a scale from minOpacity to 0.9
+                    // The further away, the more transparent
+                    const opacityValue = 0.9 - (0.9 - this.minOpacity) * (distance / maxDistance);
+                    card.style.opacity = opacityValue.toFixed(2);
+                    
+                    // Also adjust the z-index for proper layering
+                    // Cards closer to active should appear in front of those further away
+                    card.style.zIndex = this.cards.length - distance;
+                }
+            }
+        });
+        
+        // Update the scroll indicator
+        this.updateScrollIndicator();
+        
+        // Update the container border highlight position based on active card
+        this.updateContainerHighlight();
+        
+        // Only announce for screen readers if welcome message has finished
+        if (this.welcomeMessagePlayed) {
+            // Announce through screen reader
+            this.announceForScreenReader(`${this.getActiveCardName()} selected`);
+            
+            // Also announce using TTS
+            this.announceCurrentCard();
+        }
+    }
+    
+    getActiveCardName() {
+        return this.cards[this.currentIndex].querySelector('h3').textContent;
+    }
+    
+    announceForScreenReader(message) {
+        // Create or update a live region for screen reader announcements
+        let liveRegion = document.getElementById('carousel-live-region');
+        
+        if (!liveRegion) {
+            liveRegion = document.createElement('div');
+            liveRegion.id = 'carousel-live-region';
+            liveRegion.setAttribute('aria-live', 'assertive');
+            liveRegion.setAttribute('aria-atomic', 'true');
+            liveRegion.className = 'sr-only';
+            liveRegion.style.position = 'absolute';
+            liveRegion.style.width = '1px';
+            liveRegion.style.height = '1px';
+            liveRegion.style.overflow = 'hidden';
+            document.body.appendChild(liveRegion);
+        }
+        
+        // Set the message
+        liveRegion.textContent = message;
+    }
+    
+    canNavigate() {
+        // Prevent too rapid navigation which can confuse users
+        const now = new Date().getTime();
+        if (now - this.lastNavigationTime < this.navigationCooldown) {
+            return false;
+        }
+        this.lastNavigationTime = now;
+        return true;
+    }
+    
+    nextCard() {
+        if (!this.canNavigate()) return;
+        
+        // Interrupt any ongoing speech
+        this.ttsService.stop();
+        
+        // Changed to prevent wrapping - only increment if not at the end
+        if (this.currentIndex < this.cards.length - 1) {
+            this.currentIndex = this.currentIndex + 1;
+            this.updateCards();
+            this.triggerHapticFeedback();
+        }
+    }
+    
+    prevCard() {
+        if (!this.canNavigate()) return;
+        
+        // Interrupt any ongoing speech
+        this.ttsService.stop();
+        
+        // Changed to prevent wrapping - only decrement if not at the beginning
+        if (this.currentIndex > 0) {
+            this.currentIndex = this.currentIndex - 1;
+            this.updateCards();
+            this.triggerHapticFeedback();
+        }
+    }
+    
+    setupSwipeEvents() {
+        // Full screen touch event detection with better handling
+        document.addEventListener('touchstart', (e) => {
+            // Ignore if the touch started on a card
+            if (e.target.closest('.glass-card')) {
+                return;
+            }
+            
+            this.touchStartX = e.changedTouches[0].screenX;
+            this.touchStartY = e.changedTouches[0].screenY;
+            this.touchStartTime = new Date().getTime();
+        }, { passive: true });
+        
+        document.addEventListener('touchend', (e) => {
+            this.touchEndX = e.changedTouches[0].screenX;
+            this.touchEndY = e.changedTouches[0].screenY;
+            this.handleSwipe();
+        }, { passive: true });
+    }
+    
+    setupMouseSwipeEvents() {
+        // Add mouse-based swiping for desktop users
+        document.addEventListener('mousedown', (e) => {
+            // Ignore if the click started on a card
+            if (e.target.closest('.glass-card')) {
+                return;
+            }
+            
+            this.mouseDown = true;
+            this.mouseStartX = e.clientX;
+            this.mouseStartY = e.clientY;
+            this.mouseStartTime = new Date().getTime();
+        });
+        
+        document.addEventListener('mousemove', (e) => {
+            if (!this.mouseDown) return;
+            
+            // Optional: visual feedback during mouse drag
+            if (this.isPortraitMode) {
+                const dragDistance = e.clientY - this.mouseStartY;
+                if (Math.abs(dragDistance) > 20) {
+                    document.body.style.cursor = dragDistance < 0 ? 'n-resize' : 's-resize';
+                }
+            } else {
+                const dragDistance = e.clientX - this.mouseStartX;
+                if (Math.abs(dragDistance) > 20) {
+                    document.body.style.cursor = dragDistance < 0 ? 'e-resize' : 'w-resize';
+                }
+            }
+        });
+        
+        document.addEventListener('mouseup', (e) => {
+            if (!this.mouseDown) return;
+            
+            this.mouseDown = false;
+            document.body.style.cursor = 'default';
+            this.mouseEndX = e.clientX;
+            this.mouseEndY = e.clientY;
+            
+            if (this.isPortraitMode) {
+                // Vertical swipe for portrait mode
+                const dragDistance = this.mouseEndY - this.mouseStartY;
+                const dragDuration = new Date().getTime() - this.mouseStartTime;
+                
+                if (dragDuration < 300 && Math.abs(dragDistance) > this.swipeThreshold) {
+                    if (dragDistance < 0) {
+                        this.prevCard(); // Up = previous in vertical layout
+                    } else {
+                        this.nextCard(); // Down = next in vertical layout
+                    }
+                }
+            } else {
+                // Horizontal swipe for landscape mode
+                const dragDistance = this.mouseEndX - this.mouseStartX;
+                const dragDuration = new Date().getTime() - this.mouseStartTime;
+                
+                if (dragDuration < 300 && Math.abs(dragDistance) > this.swipeThreshold) {
+                    if (dragDistance < 0) {
+                        this.nextCard(); // Left = next
+                    } else {
+                        this.prevCard(); // Right = previous
+                    }
+                }
+            }
+        });
+        
+        document.addEventListener('mouseleave', () => {
+            this.mouseDown = false;
+            document.body.style.cursor = 'default';
+        });
+    }
+    
+    handleSwipe() {
+        const touchDuration = new Date().getTime() - this.touchStartTime;
+        
+        if (this.isPortraitMode) {
+            // Vertical swipe for portrait mode
+            const swipeDistance = this.touchEndY - this.touchStartY;
+            
+            if (touchDuration < 500 && Math.abs(swipeDistance) > this.swipeThreshold) {
+                if (swipeDistance < 0) {
+                    // Swipe up - previous card
+                    this.prevCard();
+                } else {
+                    // Swipe down - next card
+                    this.nextCard();
+                }
+            }
+        } else {
+            // Horizontal swipe for landscape mode
+            const swipeDistance = this.touchEndX - this.touchStartX;
+            
+            if (touchDuration < 500 && Math.abs(swipeDistance) > this.swipeThreshold) {
+                if (swipeDistance < 0) {
+                    // Swipe left - next card
+                    this.nextCard();
+                } else {
+                    // Swipe right - previous card
+                    this.prevCard();
+                }
+            }
+        }
+    }
+    
+    setupNavButtonEvents() {
+        // Make navigation areas more responsive, but ignore clicks that started on cards
+        this.prevBtn.addEventListener('touchstart', (e) => {
+            // Check if the touch started on a card
+            if (e.target.closest('.glass-card')) {
+                return; // Don't handle navigation if touch started on a card
+            }
+            e.preventDefault();
+            this.prevCard();
+        });
+        
+        this.nextBtn.addEventListener('touchstart', (e) => {
+            // Check if the touch started on a card
+            if (e.target.closest('.glass-card')) {
+                return; // Don't handle navigation if touch started on a card
+            }
+            e.preventDefault();
+            this.nextCard();
+        });
+        
+        // Also handle mouse clicks more reliably
+        this.prevBtn.addEventListener('click', (e) => {
+            // Check if the click originated on a card
+            if (e.target.closest('.glass-card')) {
+                return; // Don't handle navigation if click was on a card
+            }
+            e.preventDefault();
+            this.prevCard();
+        });
+        
+        this.nextBtn.addEventListener('click', (e) => {
+            // Check if the click originated on a card
+            if (e.target.closest('.glass-card')) {
+                return; // Don't handle navigation if click was on a card
+            }
+            e.preventDefault();
+            this.nextCard();
+        });
+    }
+    
+    setupCardClickEvents() {
+        // Track click counts for double-click detection
+        let lastClickTime = 0;
+        const doubleClickDelay = 300; // ms
+        
+        // Add click handler for each card
+        this.cards.forEach(card => {
+            card.addEventListener('click', (e) => {
+                // Always stop propagation to prevent nav area handling
+                e.stopPropagation();
+                
+                // Interrupt any ongoing speech
+                this.ttsService.stop();
+                
+                const clickedIndex = parseInt(card.dataset.index);
+                const now = Date.now();
+                
+                // Check if this is a double click
+                if (now - lastClickTime < doubleClickDelay && clickedIndex === this.currentIndex) {
+                    // Handle as double click
+                    lastClickTime = 0; // Reset timer
+                } else {
+                    // Handle as single click
+                    lastClickTime = now;
+                    
+                    if (clickedIndex !== this.currentIndex) {
+                        this.currentIndex = clickedIndex;
+                        this.updateCards();
+                        this.triggerHapticFeedback();
+                    } else {
+                        // Handle card activation/selection
+                        const cardName = card.querySelector('h3').textContent;
+                        console.log(`Selected card: ${cardName}`);
+                        this.announceForScreenReader(`${cardName} activated`);
+                        this.animateCardSelection(card);
+                    }
+                }
+            });
+            
+            // Add these to ensure card events don't bubble to nav areas
+            card.addEventListener('touchstart', e => e.stopPropagation());
+            card.addEventListener('touchend', e => e.stopPropagation());
+            card.addEventListener('mousedown', e => e.stopPropagation());
+            card.addEventListener('mouseup', e => e.stopPropagation());
+        });
+    }
+    
+    setupKeyboardEvents() {
+        // Add keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            // Skip keyboard navigation when chat is open
+            if (document.body.classList.contains('chat-open')) {
+                return;
+            }
+            
+            // Skip keyboard navigation when an input or textarea is focused
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+                return;
+            }
+            
+            if (this.isPortraitMode) {
+                // Vertical navigation for portrait mode
+                if (e.key === 'ArrowDown' && this.currentIndex < this.cards.length - 1) {
+                    this.nextCard();
+                } else if (e.key === 'ArrowUp' && this.currentIndex > 0) {
+                    this.prevCard();
+                } else if (e.key === 'Enter' || e.key === ' ') {
+                    // Activate current card
+                    const activeCard = this.cards[this.currentIndex];
+                    this.animateCardSelection(activeCard);
+                }
+            } else {
+                // Horizontal navigation for landscape mode
+                if (e.key === 'ArrowRight' && this.currentIndex < this.cards.length - 1) {
+                    this.nextCard();
+                } else if (e.key === 'ArrowLeft' && this.currentIndex > 0) {
+                    this.prevCard();
+                } else if (e.key === 'Enter' || e.key === ' ') {
+                    // Activate current card
+                    const activeCard = this.cards[this.currentIndex];
+                    this.animateCardSelection(activeCard);
+                }
+            }
+        });
+    }
+    
+    animateCardSelection(card) {
+        // Then add pulse animation for additional feedback
+        card.classList.add('pulse');
+        
+        // Temporarily enhance the background even more during pulse
+        const currentBg = card.style.background;
+        setTimeout(() => {
+            card.style.background = 'rgba(255, 255, 255, 0.65)';
+        }, 100);
+        
+        setTimeout(() => {
+            card.classList.remove('pulse');
+            // Restore the original active background
+            card.style.background = 'rgba(255, 255, 255, 0.55)';
+        }, 700);
+        
+        // Get the card name
+        const cardName = card.querySelector('h3').textContent;
+        
+        // Stop any ongoing speech
+        this.ttsService.stop();
+        
+        // Handle specific card actions
+        switch(cardName) {
+            case "Gallery":
+                // Trigger the gallery selection
+                this.imageHandler.openGallery();
+                break;
+                
+            case "Camera":
+                // Trigger the camera
+                this.imageHandler.openCamera();
+                break;
+                
+            case "Chat":
+                // First announce the action
+                this.ttsService.speak(`Opening ${cardName}`, true);
+                
+                // Then open the chat sidebar
+                window.chatService.openChat();
+                break;
+                
+            case "Help":
+                // Instead of just announcing "Opening Help", play the help message
+                this.playHelpMessage();
+                break;
+                
+            default:
+                this.ttsService.speak(`Opening ${cardName}`, true);
+        }
+    }
+    
+    triggerHapticFeedback() {
+        // Stronger haptic feedback for better tactile response
+        if (navigator.vibrate) {
+            navigator.vibrate([40, 30, 40]); // Pattern for more noticeable feedback
+        }
+    }
+    
+    // New method to update scroll indicator
+    updateScrollIndicator() {
+        if (!this.indicatorDots || !this.indicatorDots.length) return;
+        
+        this.indicatorDots.forEach((dot, index) => {
+            if (index === this.currentIndex) {
+                dot.classList.add('active');
+                dot.style.backgroundColor = 'white';
+            } else {
+                dot.classList.remove('active');
+                dot.style.backgroundColor = 'rgba(160, 160, 160, 0.6)';
+            }
+        });
+    }
+
+    // New method to adjust container based on orientation
+    adjustContainerForOrientation() {
+        const container = document.querySelector('.carousel-container');
+        const glassContainer = document.querySelector('.glass-container');
+        
+        if (!this.isPortraitMode) {
+            // Desktop/landscape mode
+            // Ensure container has enough space for transformed cards
+            container.style.minHeight = '280px';
+            container.style.overflow = 'visible';
+            container.style.paddingTop = '30px';
+            
+            // Adjust glass container for landscape
+            if (glassContainer) {
+                glassContainer.style.minWidth = '750px';
+            }
+            
+            // Reset any portrait-specific styles
+            this.cards.forEach(card => {
+                if (card.classList.contains('active')) {
+                    // Restore desktop transform for active cards
+                    card.style.transform = 'translateY(-20px) scale(1.05)';
+                } else {
+                    card.style.transform = '';
+                }
+            });
+        } else {
+            // Portrait mode - reset specific desktop styles
+            
+            // Adjust glass container for portrait
+            if (glassContainer) {
+                glassContainer.style.minWidth = 'auto';
+                glassContainer.style.maxWidth = '80%';
+            }
+            
+            this.cards.forEach(card => {
+                if (card.classList.contains('active')) {
+                    card.style.transform = 'scale(1)';
+                } else {
+                    card.style.transform = 'scale(0.85)';
+                }
+            });
+        }
+        
+        // Update the container highlight based on current card
+        this.updateContainerHighlight();
+    }
+
+    // New method to update container border highlight
+    updateContainerHighlight() {
+        if (!this.glassContainer) return;
+        
+        // Remove all existing highlight classes
+        this.glassContainer.classList.remove(
+            'highlight-card-0',
+            'highlight-card-1',
+            'highlight-card-2',
+            'highlight-card-3'
+        );
+        
+        // Add the appropriate highlight class based on current index
+        this.glassContainer.classList.add(`highlight-card-${this.currentIndex}`);
+    }
+
+    // Add a method to handle touch and mouse events to stop speech
+    registerInteractionEvents() {
+        // Add event listeners to stop speech on any user interaction
+        document.addEventListener('touchstart', () => this.ttsService.stop(), { passive: true });
+        document.addEventListener('mousedown', () => this.ttsService.stop());
+        document.addEventListener('keydown', () => this.ttsService.stop());
+    }
+}
+
+// Initialize when DOM is loaded
+document.addEventListener('DOMContentLoaded', () => {
+    const carousel = new CardCarousel();
+});
+
+</script>
+    <style>
+.chat-open #chatSidebar,
+.chat-open #chatOverlay {
+    isolation: isolate;
+    z-index: 50;
+}
+
+/* Ensure the chat messages area captures its own events */
+#chatMessages {
+    isolation: isolate;
+}
+
+/* Ensure the chat input area captures its own events */
+.chat-input-area {
+    isolation: isolate;
+}
+</style>
+</body>
+</html>
